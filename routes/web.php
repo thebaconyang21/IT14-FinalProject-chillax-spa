@@ -23,6 +23,12 @@ Route::middleware('guest')->group(function (): void {
 
 Route::middleware('auth')->post('/logout', [AuthController::class, 'logout'])->name('logout');
 
+Route::middleware(['auth', 'role:admin'])->group(function (): void {
+    Route::get('/customers/import', [CustomerController::class, 'importForm'])->name('customers.import.form');
+    Route::post('/customers/import', [CustomerController::class, 'import'])->name('customers.import');
+    Route::get('/customers/import/template', [CustomerController::class, 'template'])->name('customers.import.template');
+});
+
 Route::middleware(['auth', 'role:admin,cashier'])->group(function (): void {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/appointments', [AppointmentController::class, 'index'])->name('appointments');

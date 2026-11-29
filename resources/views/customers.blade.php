@@ -27,15 +27,61 @@
         </div>
     @endif
 
+    @if (auth()->user()->isAdmin() && $importResult)
+        <section class="mb-5 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm" aria-labelledby="import-result-heading">
+            <div class="flex flex-col gap-3 border-b border-maroon/10 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <h2 id="import-result-heading" class="text-base font-semibold text-maroon">
+                    Imported {{ $importResult['imported'] }} of {{ $importResult['total'] }} rows
+                </h2>
+                @if ($importResult['rejected'] !== [])
+                    <button id="download-rejected-rows" type="button" class="min-h-10 rounded-lg border border-maroon/15 px-4 py-2 text-sm font-medium text-maroon transition hover:border-gold hover:bg-gold/10">
+                        Download rejected rows
+                    </button>
+                @endif
+            </div>
+            @if ($importResult['rejected'] !== [])
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[700px] text-left text-sm">
+                        <thead class="bg-cream/75 text-xs text-ink/70">
+                            <tr>
+                                <th scope="col" class="px-4 py-3 font-semibold">Row #</th>
+                                <th scope="col" class="px-4 py-3 font-semibold">Name</th>
+                                <th scope="col" class="px-4 py-3 font-semibold">Phone</th>
+                                <th scope="col" class="px-4 py-3 font-semibold">Reason</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-maroon/5">
+                            @foreach ($importResult['rejected'] as $rejectedRow)
+                                <tr>
+                                    <td class="whitespace-nowrap px-4 py-3">{{ $rejectedRow['row'] }}</td>
+                                    <td class="px-4 py-3">{{ $rejectedRow['name'] ?: '-' }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3">{{ $rejectedRow['contact'] ?: '-' }}</td>
+                                    <td class="px-4 py-3 text-red-700">{{ $rejectedRow['reason'] }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </section>
+    @endif
+
     <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
             <h1 class="font-display text-5xl leading-tight text-maroon sm:text-6xl">Customer Management</h1>
             <p class="mt-1 text-sm text-ink/65">Manage customer profiles and view their visit history.</p>
         </div>
-        <button id="add-customer" type="button" class="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-lg bg-gold px-4 py-2.5 text-sm font-semibold text-maroon shadow-sm transition hover:bg-gold/90 focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2 sm:self-auto">
-            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-            Add Customer
-        </button>
+        <div class="flex flex-wrap gap-2 self-start sm:self-auto">
+            @if (auth()->user()->isAdmin())
+                <button id="open-import-modal" type="button" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-maroon/20 bg-white px-4 py-2.5 text-sm font-semibold text-maroon shadow-sm transition hover:border-gold hover:bg-gold/10 focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2">
+                    Import CSV
+                </button>
+            @endif
+            <button id="add-customer" type="button" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-gold px-4 py-2.5 text-sm font-semibold text-maroon shadow-sm transition hover:bg-gold/90 focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                Add Customer
+            </button>
+        </div>
     </div>
 
     <div class="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.8fr)]">
@@ -224,11 +270,42 @@
         </section>
     </div>
 
+    @if (auth()->user()->isAdmin())
+        <div id="customer-import-modal" class="fixed inset-0 z-50 hidden items-center justify-center overflow-y-auto bg-ink/60 p-4" aria-hidden="true">
+            <section class="my-auto w-full max-w-lg rounded-2xl border border-gold/40 bg-cream shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="customer-import-modal-title">
+                <div class="flex items-start justify-between gap-4 border-b border-maroon/10 px-5 py-4 sm:px-6">
+                    <div>
+                        <h2 id="customer-import-modal-title" class="text-lg font-semibold text-maroon">Import Customers</h2>
+                        <p class="mt-1 text-xs text-ink/55">Upload a CSV or TXT file with customer_name and contact_number columns.</p>
+                    </div>
+                    <button id="close-import-modal" type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink/60 transition hover:bg-maroon/5 hover:text-maroon focus:outline-none focus:ring-2 focus:ring-gold" aria-label="Close dialog">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
+                    </button>
+                </div>
+                <form method="POST" action="{{ route('customers.import') }}" enctype="multipart/form-data" class="space-y-4 p-5 sm:p-6">
+                    @csrf
+                    <div>
+                        <label for="customer-import-file" class="mb-1.5 block text-sm font-medium text-ink">CSV or TXT file (maximum 2 MB)</label>
+                        <input id="customer-import-file" name="file" type="file" accept=".csv,.txt,text/csv,text/plain" required class="block min-h-11 w-full rounded-lg border border-maroon/15 bg-white px-3 py-2 text-sm text-ink file:mr-3 file:rounded-md file:border-0 file:bg-gold/20 file:px-3 file:py-1 file:text-sm file:font-medium file:text-maroon">
+                    </div>
+                    <div class="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
+                        <a href="{{ route('customers.import.template') }}" class="text-sm font-medium text-maroon underline decoration-maroon/30 underline-offset-4 hover:decoration-maroon">Download template</a>
+                        <div class="flex justify-end gap-3">
+                            <button id="cancel-import-modal" type="button" class="min-h-11 rounded-lg border border-maroon/15 px-5 py-2.5 text-sm font-medium text-ink transition hover:bg-maroon/5">Cancel</button>
+                            <button type="submit" class="min-h-11 rounded-lg bg-gold px-5 py-2.5 text-sm font-semibold text-maroon shadow-sm transition hover:bg-gold/90 focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2">Import</button>
+                        </div>
+                    </div>
+                </form>
+            </section>
+        </div>
+    @endif
+
     <script>
         const customerModal = document.getElementById('customer-modal');
         const customerForm = document.getElementById('customer-form');
         const customerTableBody = document.getElementById('customer-table-body');
         const updateUrlTemplate = @js(route('customers.update', ['customer' => '__CUSTOMER__']));
+        const importModal = document.getElementById('customer-import-modal');
 
         function setCustomerModalOpen(isOpen) {
             customerModal.classList.toggle('hidden', !isOpen);
@@ -237,6 +314,20 @@
 
             if (isOpen) {
                 document.getElementById('customer-name').focus();
+            }
+        }
+
+        function setImportModalOpen(isOpen) {
+            if (!importModal) {
+                return;
+            }
+
+            importModal.classList.toggle('hidden', !isOpen);
+            importModal.classList.toggle('flex', isOpen);
+            importModal.setAttribute('aria-hidden', String(!isOpen));
+
+            if (isOpen) {
+                document.getElementById('customer-import-file').focus();
             }
         }
 
@@ -420,11 +511,58 @@
             }
         });
 
+        if (importModal) {
+            document.getElementById('open-import-modal').addEventListener('click', () => setImportModalOpen(true));
+            document.getElementById('close-import-modal').addEventListener('click', () => setImportModalOpen(false));
+            document.getElementById('cancel-import-modal').addEventListener('click', () => setImportModalOpen(false));
+            importModal.addEventListener('click', (event) => {
+                if (event.target === importModal) {
+                    setImportModalOpen(false);
+                }
+            });
+
+            @if ($openImportModal || $errors->has('file'))
+                setImportModalOpen(true);
+            @endif
+        }
+
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape' && !customerModal.classList.contains('hidden')) {
                 setCustomerModalOpen(false);
             }
+
+            if (event.key === 'Escape' && importModal && !importModal.classList.contains('hidden')) {
+                setImportModalOpen(false);
+            }
         });
+
+        const downloadRejectedButton = document.getElementById('download-rejected-rows');
+
+        if (downloadRejectedButton) {
+            const rejectedRows = @js($importResult['rejected'] ?? []);
+
+            downloadRejectedButton.addEventListener('click', () => {
+                const csvCell = (value) => {
+                    const safeValue = String(value ?? '').replace(/^([=+\-@\t\r])/, "'$1");
+
+                    return `"${safeValue.replaceAll('"', '""')}"`;
+                };
+                const csvRows = [
+                    ['Row #', 'Name', 'Phone', 'Reason'],
+                    ...rejectedRows.map((row) => [row.row, row.name, row.contact, row.reason]),
+                ];
+                const csv = '\uFEFF' + csvRows.map((row) => row.map(csvCell).join(',')).join('\r\n');
+                const downloadUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+                const downloadLink = document.createElement('a');
+
+                downloadLink.href = downloadUrl;
+                downloadLink.download = 'customers-rejected.csv';
+                document.body.appendChild(downloadLink);
+                downloadLink.click();
+                downloadLink.remove();
+                window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+            });
+        }
 
         customerTableBody.addEventListener('click', (event) => {
             const actionButton = event.target.closest('[data-customer-action]');
