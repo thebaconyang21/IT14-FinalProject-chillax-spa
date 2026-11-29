@@ -24,7 +24,7 @@ class PosController extends Controller
     {
         $appointment = null;
         if ($request->filled('appointment')) {
-            $appointment = Appointment::query()->with(['customer', 'service', 'therapist', 'transaction'])
+            $appointment = Appointment::query()->with(['customer', 'service', 'therapist', 'transaction', 'addons'])
                 ->find($request->integer('appointment'));
             if (! $appointment) {
                 return redirect()->route('appointments')->with('error', 'This appointment was cancelled.');
@@ -39,6 +39,16 @@ class PosController extends Controller
                 $message = $appointment->appointment_status === 'cancelled' ? 'This appointment was cancelled.' : 'Mark the appointment as Arrived first.';
 
                 return redirect()->route('appointments')->with('error', $message);
+            }
+
+            $oldInput = $request->session()->getOldInput();
+            if (! array_key_exists('lines', $oldInput)) {
+                $oldInput['lines'] = [[
+                    'service_id' => $appointment->service_id,
+                    'therapist_id' => $appointment->therapist_id,
+                    'addons' => $appointment->addons->modelKeys(),
+                ]];
+                $request->session()->flashInput($oldInput);
             }
         }
 

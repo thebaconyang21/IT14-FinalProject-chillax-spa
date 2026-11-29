@@ -36,7 +36,7 @@ class DashboardTest extends TestCase
             ->assertSee('Therapist Availability')
             ->assertSee($therapist->therapist_name)
             ->assertSee('Weekly Sales')
-            ->assertSee('New Appointment')
+            ->assertSee('Client Reception')
             ->assertSee('Open POS')
             ->assertSee('Add Customer');
     }

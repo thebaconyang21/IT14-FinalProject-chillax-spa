@@ -86,7 +86,7 @@ class CustomerController extends Controller
         }, 'customers-template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'customer_name' => ['required', 'string', 'max:100'],
@@ -100,9 +100,45 @@ class CustomerController extends Controller
             'contact_number.regex' => 'Enter a valid PH mobile number, e.g. 09171234567.',
         ]);
 
-        Customer::create($validated);
+        $customer = Customer::create($validated);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'id' => $customer->id,
+                'name' => $customer->customer_name,
+                'contact' => $customer->contact_number,
+            ], 201);
+        }
 
         return redirect()->route('customers')->with('success', 'Customer added successfully.');
+    }
+
+    public function search(Request $request): JsonResponse
+    {
+        $search = $request->query('q');
+        $search = is_string($search) ? trim($search) : '';
+
+        if ($search === '') {
+            return response()->json([]);
+        }
+
+        $customers = Customer::query()
+            ->where(function (Builder $query) use ($search): void {
+                $query->where('customer_name', 'like', '%'.$search.'%')
+                    ->orWhere('contact_number', 'like', '%'.$search.'%');
+            })
+            ->orderBy('customer_name')
+            ->orderBy('id')
+            ->limit(5)
+            ->get(['id', 'customer_name', 'contact_number'])
+            ->map(fn (Customer $customer): array => [
+                'id' => $customer->id,
+                'name' => $customer->customer_name,
+                'contact' => $customer->contact_number,
+            ])
+            ->values();
+
+        return response()->json($customers);
     }
 
     public function update(Request $request, Customer $customer): RedirectResponse

@@ -23,7 +23,7 @@
             @php
                 $menuItems = [
                     ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'dashboard'],
-                    ['label' => 'Appointment Management', 'icon' => 'calendar', 'route' => 'appointments'],
+                    ['label' => 'Client Reception', 'icon' => 'calendar', 'route' => 'appointments'],
                     ['label' => 'Customer Management', 'icon' => 'users', 'route' => 'customers'],
                     ['label' => 'Service Management', 'icon' => 'spa', 'route' => 'services', 'admin_only' => true],
                     ['label' => 'Therapist & Commission', 'icon' => 'person', 'route' => 'therapists', 'admin_only' => true],
