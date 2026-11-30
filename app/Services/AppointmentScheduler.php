@@ -60,14 +60,17 @@ class AppointmentScheduler
             return false;
         }
 
-        $appointments = $therapist->relationLoaded('appointments')
-            ? $therapist->appointments
-            : $therapist->appointments()
-                ->whereDate('appointment_date', $date)
-                ->where('appointment_status', '!=', 'cancelled')
-                ->with('service')
+        if ($therapist->relationLoaded('appointments')) {
+            $appointments = $therapist->appointments;
+            $appointments->loadMissing('service');
+        } else {
+            $appointments = $therapist->appointments()
+                ->join('services', 'services.id', '=', 'appointments.service_id')
+                ->whereDate('appointments.appointment_date', $date)
+                ->where('appointments.appointment_status', '!=', 'cancelled')
+                ->select('appointments.*', 'services.duration as service_duration')
                 ->get();
-        $appointments->loadMissing('service');
+        }
 
         foreach ($appointments as $appointment) {
             if ($appointment->id === $ignoreAppointmentId
@@ -77,7 +80,8 @@ class AppointmentScheduler
             }
 
             $existingStart = Carbon::parse($date.' '.$appointment->appointment_time);
-            $existingEnd = $existingStart->copy()->addMinutes((int) $appointment->service->duration);
+            $duration = (int) ($appointment->getAttribute('service_duration') ?? $appointment->service->duration);
+            $existingEnd = $existingStart->copy()->addMinutes($duration);
 
             if ($existingStart->lt($end) && $existingEnd->gt($start)) {
                 return false;

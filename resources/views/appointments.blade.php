@@ -310,7 +310,7 @@
             <div class="flex items-start justify-between gap-4 border-b border-maroon/10 px-5 py-4 sm:px-6">
                 <div>
                     <h2 id="appointment-modal-title" class="text-lg font-semibold text-maroon">New Appointment</h2>
-                    <p class="mt-1 text-xs text-ink/55">Choose a customer, service, time, and available therapist.</p>
+                    <p class="mt-1 text-xs text-ink/55">Search for an existing customer or add a new walk-in customer, then choose a service, time, and available therapist.</p>
                 </div>
                 <button id="close-appointment-modal" type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink/60 transition hover:bg-maroon/5 hover:text-maroon focus:outline-none focus:ring-2 focus:ring-gold" aria-label="Close dialog">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
@@ -328,6 +328,8 @@
                         </label>
                     </div>
                     <div id="existing-customer-field">
+                        <label for="appointment-customer-search" class="mb-1 block text-xs font-medium text-ink/65">Search existing customers by name or phone</label>
+                        <input id="appointment-customer-search" type="search" autocomplete="off" placeholder="Search name or phone number..." class="mb-2 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink outline-none focus:border-gold focus:ring-2 focus:ring-gold/25">
                         <select id="appointment-customer" name="customer_id" class="h-11 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink outline-none focus:border-gold focus:ring-2 focus:ring-gold/25">
                             <option value="">Select a customer</option>
                             @foreach ($customers as $customer)
@@ -473,6 +475,15 @@
         const appointmentSearch = document.getElementById('appointment-search');
         const appointmentModal = document.getElementById('appointment-modal');
         const appointmentForm = document.getElementById('appointment-form');
+        const customerSelect = document.getElementById('appointment-customer');
+        const customerSearch = document.getElementById('appointment-customer-search');
+        const existingCustomers = [...customerSelect.options]
+            .filter((option) => option.value !== '')
+            .map((option) => ({
+                id: option.value,
+                label: option.textContent.trim(),
+                searchText: option.textContent.trim().toLocaleLowerCase(),
+            }));
         const therapistSelect = document.getElementById('appointment-therapist');
         const happyHourStart = @json(config('spa.happy_hour.start'));
         const happyHourEnd = @json(config('spa.happy_hour.end'));
@@ -500,10 +511,10 @@
             cancelled: 'bg-gray-100 text-gray-700',
         };
         const transitions = {
-            pending: ['confirmed', 'arrived', 'cancelled'],
+            pending: ['confirmed', 'cancelled'],
             confirmed: ['arrived', 'cancelled'],
             arrived: ['in_service', 'cancelled'],
-            in_service: ['completed'],
+            in_service: ['completed', 'cancelled'],
             completed: [],
             cancelled: [],
         };
@@ -536,16 +547,34 @@
         }
 
         function setCustomerMode(isNewCustomer) {
-            const customerSelect = document.getElementById('appointment-customer');
             const newCustomerName = document.getElementById('new-customer-name');
             const newCustomerContact = document.getElementById('new-customer-contact');
             document.getElementById('existing-customer-field').classList.toggle('hidden', isNewCustomer);
             document.getElementById('new-customer-fields').classList.toggle('hidden', !isNewCustomer);
             customerSelect.disabled = isNewCustomer;
             customerSelect.required = !isNewCustomer;
+            customerSearch.disabled = isNewCustomer;
             newCustomerName.disabled = !isNewCustomer;
             newCustomerName.required = isNewCustomer;
             newCustomerContact.disabled = !isNewCustomer;
+        }
+
+        function filterExistingCustomers() {
+            const searchTerm = customerSearch.value.trim().toLocaleLowerCase();
+            const selectedCustomerId = customerSelect.value;
+            const matchingCustomers = existingCustomers.filter((customer) => customer.searchText.includes(searchTerm));
+
+            customerSelect.replaceChildren(new Option(
+                matchingCustomers.length ? 'Select a customer' : 'No matching customers found',
+                '',
+            ));
+            matchingCustomers.forEach((customer) => {
+                customerSelect.add(new Option(customer.label, customer.id));
+            });
+
+            if (matchingCustomers.some((customer) => customer.id === selectedCustomerId)) {
+                customerSelect.value = selectedCustomerId;
+            }
         }
 
         function updatePricePreview() {
@@ -663,7 +692,7 @@
             appointmentModal.setAttribute('aria-hidden', String(!isOpen));
 
             if (isOpen) {
-                document.getElementById('appointment-customer').focus();
+                customerSearch.focus();
             }
         }
 
@@ -672,7 +701,9 @@
             const appointmentId = appointment?.id ?? '';
             document.getElementById('appointment-record-id').value = appointmentId;
             document.getElementById('appointment-modal-title').textContent = appointmentId ? 'Edit Appointment' : 'New Appointment';
-            document.getElementById('appointment-customer').value = appointment?.customer_id ?? '';
+            customerSelect.value = appointment?.customer_id ?? '';
+            customerSearch.value = existingCustomers.find((customer) => customer.id === String(appointment?.customer_id ?? ''))?.label ?? '';
+            filterExistingCustomers();
             document.getElementById('new-customer-toggle').checked = Boolean(appointment?.new_customer_name);
             document.getElementById('new-customer-name').value = appointment?.new_customer_name ?? '';
             document.getElementById('new-customer-contact').value = appointment?.new_customer_contact ?? '';
@@ -785,6 +816,30 @@
         });
         document.getElementById('new-customer-toggle').addEventListener('change', (event) => {
             setCustomerMode(event.target.checked);
+        });
+        customerSearch.addEventListener('input', () => {
+            customerSelect.value = '';
+            filterExistingCustomers();
+        });
+        customerSearch.addEventListener('keydown', (event) => {
+            if (event.key !== 'Enter') {
+                return;
+            }
+
+            event.preventDefault();
+            const matchingCustomerOptions = [...customerSelect.options].filter((option) => option.value !== '');
+
+            if (matchingCustomerOptions.length === 1) {
+                customerSelect.value = matchingCustomerOptions[0].value;
+                customerSelect.dispatchEvent(new Event('change'));
+            } else {
+                customerSelect.focus();
+            }
+        });
+        customerSelect.addEventListener('change', () => {
+            const selectedOption = customerSelect.selectedOptions[0];
+            customerSearch.value = customerSelect.value ? selectedOption.textContent : '';
+            filterExistingCustomers();
         });
         document.getElementById('close-appointment-modal').addEventListener('click', () => setAppointmentModalOpen(false));
         document.getElementById('cancel-appointment').addEventListener('click', () => setAppointmentModalOpen(false));

@@ -222,10 +222,10 @@ class AppointmentController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($appointment->id);
             $transitions = [
-                'pending' => ['confirmed', 'arrived', 'cancelled'],
+                'pending' => ['confirmed', 'cancelled'],
                 'confirmed' => ['arrived', 'cancelled'],
                 'arrived' => ['in_service', 'cancelled'],
-                'in_service' => ['completed'],
+                'in_service' => ['completed', 'cancelled'],
                 'completed' => [],
                 'cancelled' => [],
             ];
@@ -238,11 +238,13 @@ class AppointmentController extends Controller
                 ->whereKey($lockedAppointment->therapist_id)
                 ->lockForUpdate()
                 ->firstOrFail();
+            $previousStatus = $lockedAppointment->appointment_status;
             $lockedAppointment->update(['appointment_status' => $requestedStatus]);
 
             if ($requestedStatus === 'in_service') {
                 $therapist->update(['availability_status' => 'in_service']);
-            } elseif (in_array($requestedStatus, ['completed', 'cancelled'], true)
+            } elseif ($previousStatus === 'in_service'
+                && in_array($requestedStatus, ['completed', 'cancelled'], true)
                 && $therapist->availability_status === 'in_service') {
                 $therapist->update(['availability_status' => 'available']);
             }

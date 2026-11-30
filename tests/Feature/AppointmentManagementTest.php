@@ -42,6 +42,9 @@ class AppointmentManagementTest extends TestCase
             ->assertViewIs('appointments')
             ->assertSee("Today's Appointments")
             ->assertSee('Maria Santos')
+            ->assertSee('id="appointment-customer-search"', false)
+            ->assertSee('Search existing customers by name or phone')
+            ->assertSee('id="new-customer-name"', false)
             ->assertSee('Nov 27, 2026')
             ->assertSee('In 30 mins')
             ->assertDontSee('Ana Reyes')
@@ -206,6 +209,39 @@ class AppointmentManagementTest extends TestCase
         ]);
     }
 
+    public function test_booking_keeps_the_happy_hour_price_locked_after_service_prices_change(): void
+    {
+        $this->travelTo('2026-11-27 09:00:00');
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Price Lock Customer']);
+        $service = $this->createService(happyHourPrice: 300, regularPrice: 350);
+        $therapist = $this->createTherapist();
+        $this->createSchedule($therapist, '2026-11-27');
+
+        $this->actingAs($cashier)->post(route('appointments.store'), [
+            'customer_id' => $customer->id,
+            'service_id' => $service->id,
+            'therapist_id' => $therapist->id,
+            'appointment_date' => '2026-11-27',
+            'appointment_time' => '10:00',
+        ])->assertRedirect(route('appointments', ['date' => '2026-11-27']))
+            ->assertSessionHas('success', 'Appointment created successfully.');
+
+        $appointment = Appointment::query()->where('customer_id', $customer->id)->firstOrFail();
+        $this->assertSame(300.0, (float) $appointment->reserved_price);
+
+        $service->update([
+            'happy_hour_price' => 325,
+            'regular_price' => 450,
+        ]);
+
+        $this->assertSame(300.0, (float) $appointment->fresh()->reserved_price);
+        $this->assertDatabaseHas('appointments', [
+            'id' => $appointment->id,
+            'reserved_price' => 300,
+        ]);
+    }
+
     public function test_booking_rejects_past_times_and_times_outside_spa_hours(): void
     {
         $this->travelTo('2026-11-27 10:30:00');
@@ -331,7 +367,7 @@ class AppointmentManagementTest extends TestCase
         $this->assertDatabaseCount('appointments', 0);
     }
 
-    public function test_booking_rejects_a_therapist_with_an_overlapping_non_cancelled_appointment(): void
+    public function test_cancelled_appointment_slot_is_available_for_a_walk_in_customer(): void
     {
         $this->travelTo('2026-11-27 09:00:00');
         $cashier = User::factory()->create(['role' => 'cashier']);
@@ -339,7 +375,7 @@ class AppointmentManagementTest extends TestCase
         $service = $this->createService();
         $therapist = $this->createTherapist();
         $this->createSchedule($therapist, '2026-11-27');
-        $this->createAppointment($customer, $therapist, $service, $cashier, '2026-11-27', '11:30:00', 'pending');
+        $existingAppointment = $this->createAppointment($customer, $therapist, $service, $cashier, '2026-11-27', '11:30:00', 'pending');
 
         $this->actingAs($cashier)->from(route('appointments'))->post(route('appointments.store'), [
             'customer_id' => $customer->id,
@@ -353,6 +389,119 @@ class AppointmentManagementTest extends TestCase
             ]);
 
         $this->assertDatabaseCount('appointments', 1);
+
+        $this->actingAs($cashier)->patch(route('appointments.status', $existingAppointment), ['status' => 'cancelled'])
+            ->assertRedirect(route('appointments', ['date' => '2026-11-27']))
+            ->assertSessionHas('success', 'Appointment status updated successfully.');
+
+        $this->actingAs($cashier)->post(route('appointments.store'), [
+            'new_customer_name' => 'Walk-in Customer',
+            'service_id' => $service->id,
+            'therapist_id' => $therapist->id,
+            'appointment_date' => '2026-11-27',
+            'appointment_time' => '11:00',
+        ])->assertRedirect(route('appointments', ['date' => '2026-11-27']))
+            ->assertSessionHas('success', 'Appointment created successfully.');
+
+        $this->assertDatabaseCount('appointments', 2);
+        $this->assertDatabaseHas('customers', ['customer_name' => 'Walk-in Customer']);
+    }
+
+    public function test_back_to_back_appointments_for_the_same_therapist_are_allowed(): void
+    {
+        $this->travelTo('2026-11-27 09:00:00');
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Back-to-Back Customer']);
+        $service = $this->createService(duration: 60);
+        $therapist = $this->createTherapist();
+        $this->createSchedule($therapist, '2026-11-27');
+
+        foreach (['10:00', '11:00'] as $time) {
+            $this->actingAs($cashier)->post(route('appointments.store'), [
+                'customer_id' => $customer->id,
+                'service_id' => $service->id,
+                'therapist_id' => $therapist->id,
+                'appointment_date' => '2026-11-27',
+                'appointment_time' => $time,
+            ])->assertRedirect(route('appointments', ['date' => '2026-11-27']))
+                ->assertSessionHas('success', 'Appointment created successfully.');
+        }
+
+        $this->assertDatabaseCount('appointments', 2);
+        $this->assertDatabaseHas('appointments', [
+            'therapist_id' => $therapist->id,
+            'appointment_date' => '2026-11-27',
+            'appointment_time' => '10:00',
+        ]);
+        $this->assertDatabaseHas('appointments', [
+            'therapist_id' => $therapist->id,
+            'appointment_date' => '2026-11-27',
+            'appointment_time' => '11:00',
+        ]);
+    }
+
+    public function test_booking_is_rejected_when_the_service_duration_exceeds_the_therapist_schedule(): void
+    {
+        $this->travelTo('2026-11-27 09:00:00');
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Outside Shift Customer']);
+        $service = $this->createService(duration: 60);
+        $therapist = $this->createTherapist();
+        TherapistSchedule::create([
+            'therapist_id' => $therapist->id,
+            'schedule_date' => '2026-11-27',
+            'start_time' => '10:00:00',
+            'end_time' => '11:30:00',
+        ]);
+
+        $this->actingAs($cashier)->from(route('appointments'))->post(route('appointments.store'), [
+            'customer_id' => $customer->id,
+            'service_id' => $service->id,
+            'therapist_id' => $therapist->id,
+            'appointment_date' => '2026-11-27',
+            'appointment_time' => '11:00',
+        ])->assertRedirect(route('appointments'))
+            ->assertSessionHasErrors([
+                'therapist_id' => 'This therapist is not available at the selected date and time.',
+            ]);
+
+        $this->assertDatabaseCount('appointments', 0);
+    }
+
+    public function test_appointment_edit_is_rejected_when_it_overlaps_another_appointment(): void
+    {
+        $this->travelTo('2026-11-27 09:00:00');
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Edit Conflict Customer']);
+        $service = $this->createService();
+        $therapist = $this->createTherapist();
+        $this->createSchedule($therapist, '2026-11-27');
+        $appointmentToEdit = $this->createAppointment(
+            $customer,
+            $therapist,
+            $service,
+            $cashier,
+            '2026-11-27',
+            '14:00:00',
+            'pending',
+        );
+        $this->createAppointment($customer, $therapist, $service, $cashier, '2026-11-27', '11:30:00', 'confirmed');
+
+        $this->actingAs($cashier)->from(route('appointments'))->put(route('appointments.update', $appointmentToEdit), [
+            'customer_id' => $customer->id,
+            'service_id' => $service->id,
+            'therapist_id' => $therapist->id,
+            'appointment_date' => '2026-11-27',
+            'appointment_time' => '11:00',
+        ])->assertRedirect(route('appointments'))
+            ->assertSessionHasErrors([
+                'therapist_id' => 'This therapist is not available at the selected date and time.',
+            ]);
+
+        $this->assertDatabaseHas('appointments', [
+            'id' => $appointmentToEdit->id,
+            'appointment_time' => '14:00:00',
+        ]);
     }
 
     public function test_status_changes_follow_transitions_and_update_therapist_availability(): void
@@ -363,6 +512,10 @@ class AppointmentManagementTest extends TestCase
         $therapist = $this->createTherapist();
         $appointment = $this->createAppointment($customer, $therapist, $service, $cashier, '2026-11-27', '11:00:00', 'pending');
         $statusRoute = route('appointments.status', $appointment);
+
+        $this->actingAs($cashier)->from(route('appointments'))->patch($statusRoute, ['status' => 'arrived'])
+            ->assertRedirect(route('appointments'))
+            ->assertSessionHas('error', 'Invalid status change.');
 
         $this->actingAs($cashier)->patch($statusRoute, ['status' => 'confirmed'])
             ->assertRedirect(route('appointments', ['date' => '2026-11-27']))
@@ -391,13 +544,13 @@ class AppointmentManagementTest extends TestCase
             ->assertSessionHas('error', 'Invalid status change.');
     }
 
-    public function test_cancelling_an_arrived_appointment_releases_a_therapist_who_is_in_service(): void
+    public function test_cancelling_an_in_service_appointment_releases_the_therapist(): void
     {
         $cashier = User::factory()->create(['role' => 'cashier']);
         $customer = Customer::create(['customer_name' => 'Cancellation Customer']);
         $service = $this->createService();
         $therapist = $this->createTherapist(['availability_status' => 'in_service']);
-        $appointment = $this->createAppointment($customer, $therapist, $service, $cashier, '2026-11-27', '11:00:00', 'arrived');
+        $appointment = $this->createAppointment($customer, $therapist, $service, $cashier, '2026-11-27', '11:00:00', 'in_service');
 
         $this->actingAs($cashier)->patch(route('appointments.status', $appointment), ['status' => 'cancelled'])
             ->assertRedirect(route('appointments', ['date' => '2026-11-27']))
@@ -407,6 +560,32 @@ class AppointmentManagementTest extends TestCase
         $appointment->refresh();
         $this->assertSame('cancelled', $appointment->appointment_status);
         $this->assertSame('available', $therapist->availability_status);
+    }
+
+    public function test_cancelling_a_pending_appointment_does_not_release_another_in_service_appointment(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Concurrent Appointment Customer']);
+        $service = $this->createService();
+        $therapist = $this->createTherapist(['availability_status' => 'in_service']);
+        $this->createAppointment($customer, $therapist, $service, $cashier, '2026-11-27', '11:00:00', 'in_service');
+        $pendingAppointment = $this->createAppointment(
+            $customer,
+            $therapist,
+            $service,
+            $cashier,
+            '2026-11-27',
+            '14:00:00',
+            'pending',
+        );
+
+        $this->actingAs($cashier)->patch(route('appointments.status', $pendingAppointment), ['status' => 'cancelled'])
+            ->assertRedirect(route('appointments', ['date' => '2026-11-27']))
+            ->assertSessionHas('success', 'Appointment status updated successfully.');
+
+        $therapist->refresh();
+        $this->assertSame('cancelled', $pendingAppointment->fresh()->appointment_status);
+        $this->assertSame('in_service', $therapist->availability_status);
     }
 
     public function test_available_therapists_endpoint_returns_scheduler_results(): void
