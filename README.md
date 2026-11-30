@@ -6,22 +6,40 @@ A Laravel application for managing spa services, appointments, point-of-sale tra
 
 - PHP 8.5 or later
 - Composer
-- Node.js and npm
+- Node.js 20.19+ or 22.12+, and npm
 
-## Local setup
+## First-time local setup
 
-From the project directory in PowerShell:
+Open PowerShell in the project root (the folder containing `artisan`) and run:
 
 ```powershell
 composer install
 npm install
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 php artisan key:generate
 if (-not (Test-Path database\database.sqlite)) { New-Item -ItemType File -Path database\database.sqlite }
 php artisan migrate --seed --seeder=DemoSeeder
-npm run build
-composer run dev
 ```
+
+The included `.env.example` uses SQLite, so the commands above create and migrate a local SQLite database and seed sample/demo data. Do not use the demo seeder in production.
+
+## Run the application
+
+Open two PowerShell terminals in the project root.
+
+In the first terminal, start Laravel:
+
+```powershell
+php artisan serve --host=127.0.0.1 --port=8000
+```
+
+In the second terminal, start Vite:
+
+```powershell
+npm run dev
+```
+
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser. Keep both terminals running while using the app. Press `Ctrl+C` in each terminal to stop its process.
 
 The demo seeder creates local sample data and these demo-only accounts:
 

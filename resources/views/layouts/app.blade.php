@@ -13,7 +13,7 @@
 <body class="min-h-screen bg-cream font-sans text-ink antialiased">
     <div id="sidebar-overlay" class="fixed inset-0 z-30 hidden bg-ink/50 md:hidden"></div>
 
-    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col bg-maroon text-white shadow-2xl transition-transform duration-300 md:translate-x-0">
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col bg-maroon text-white shadow-2xl transition-transform duration-300 ease-in-out md:translate-x-0">
         <a href="{{ route('dashboard') }}" class="flex flex-col items-center border-b border-white/10 px-6 py-6 text-center">
             <span class="brand-wordmark text-5xl leading-none text-gold drop-shadow-sm">Chillax Spa</span>
             <span class="mt-2 text-[10px] tracking-[0.18em] text-white/75">Relax &bull; Refresh &bull; Rejuvenate</span>
