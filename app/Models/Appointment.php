@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Appointment extends Model
@@ -15,6 +16,7 @@ class Appointment extends Model
         'user_id',
         'appointment_date',
         'appointment_time',
+        'appointment_type',
         'reserved_price',
         'appointment_status',
     ];
@@ -42,5 +44,10 @@ class Appointment extends Model
     public function transaction(): HasOne
     {
         return $this->hasOne(Transaction::class);
+    }
+
+    public function addons(): BelongsToMany
+    {
+        return $this->belongsToMany(Addon::class, 'appointment_addons');
     }
 }
