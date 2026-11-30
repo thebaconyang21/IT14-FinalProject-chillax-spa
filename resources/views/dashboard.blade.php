@@ -35,6 +35,18 @@
         @endforeach
     </section>
 
+    <section class="mt-4 rounded-xl border border-maroon/10 bg-white p-5 shadow-sm" aria-label="Today's appointments by status">
+        <h2 class="font-display text-3xl text-maroon">Today&apos;s Appointments by Status</h2>
+        <dl class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            @foreach (['pending' => 'Pending', 'confirmed' => 'Confirmed', 'arrived' => 'Arrived', 'in_service' => 'In Service', 'completed' => 'Completed', 'cancelled' => 'Cancelled'] as $status => $label)
+                <div class="rounded-lg bg-cream/60 p-3">
+                    <dt class="text-xs font-medium text-ink/60">{{ $label }}</dt>
+                    <dd class="mt-1 text-xl font-semibold text-maroon">{{ number_format($appointmentStatusCounts[$status]) }}</dd>
+                </div>
+            @endforeach
+        </dl>
+    </section>
+
     <section class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,0.75fr)]">
         <article class="overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm">
             <div class="flex items-center justify-between gap-3 border-b border-maroon/10 px-5 py-4"><div><h2 class="font-display text-3xl text-maroon">Upcoming Appointments</h2><p class="mt-0.5 text-xs text-ink/55">{{ $todayLabel }}</p></div><a href="{{ route('appointments') }}" class="whitespace-nowrap text-sm font-medium text-maroon hover:text-gold">View all <span aria-hidden="true">→</span></a></div>
@@ -64,9 +76,9 @@
                             ? \Illuminate\Support\Carbon::parse($currentServiceAppointment->appointment_date.' '.$currentServiceAppointment->appointment_time, 'Asia/Manila')->addMinutes((int) $currentServiceAppointment->service->duration)->format('H:i')
                             : null;
                     @endphp
-                    <div class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"><div class="flex min-w-0 items-center gap-3"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold/20 text-xs font-semibold text-maroon">{{ $initials }}</span><div class="min-w-0"><span class="block truncate text-sm font-medium text-ink">{{ $therapist->therapist_name }}</span>@if($therapist->availability_status === 'in_service' && $until)<span class="text-xs text-ink/55">until {{ $until }}</span>@endif</div></div>
-                        @if ($therapist->availability_status === 'available')<span class="inline-flex shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">Available</span>
-                        @elseif ($therapist->availability_status === 'in_service')<span class="inline-flex shrink-0 rounded-full bg-teal-100 px-2.5 py-1 text-xs font-semibold text-teal-700">In Service</span>
+                    <div class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"><div class="flex min-w-0 items-center gap-3"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold/20 text-xs font-semibold text-maroon">{{ $initials }}</span><div class="min-w-0"><span class="block truncate text-sm font-medium text-ink">{{ $therapist->therapist_name }}</span>@if($therapist->dashboard_availability_status === 'in_service' && $until)<span class="text-xs text-ink/55">until {{ $until }}</span>@endif</div></div>
+                        @if ($therapist->dashboard_availability_status === 'available')<span class="inline-flex shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">Available</span>
+                        @elseif ($therapist->dashboard_availability_status === 'in_service')<span class="inline-flex shrink-0 rounded-full bg-teal-100 px-2.5 py-1 text-xs font-semibold text-teal-700">In Service</span>
                         @else<span class="inline-flex shrink-0 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600">Off Duty</span>@endif
                     </div>
                 @empty<p class="py-5 text-sm text-ink/55">No therapists found.</p>

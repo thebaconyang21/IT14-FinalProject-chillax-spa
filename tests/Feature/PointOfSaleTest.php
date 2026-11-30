@@ -10,7 +10,7 @@ use App\Models\Service;
 use App\Models\Therapist;
 use App\Models\Transaction;
 use App\Models\User;
-use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
@@ -22,7 +22,7 @@ class PointOfSaleTest extends TestCase
 
     public function test_pos_route_renders_service_picker_and_payment_summary(): void
     {
-        $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoSeeder::class);
 
         $response = $this->actingAs(User::query()->where('username', 'cashier')->firstOrFail())->get('/pos');
 

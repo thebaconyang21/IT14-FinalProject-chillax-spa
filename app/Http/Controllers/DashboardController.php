@@ -23,16 +23,25 @@ class DashboardController extends Controller
             ->selectRaw('COUNT(*) as transaction_count, COALESCE(SUM(total_amount), 0) as total_sales')
             ->first();
 
-        $appointmentsToday = DB::table('appointments')->whereDate('appointment_date', $today)->where('appointment_status', '!=', 'cancelled');
-        $appointmentCount = (clone $appointmentsToday)->count();
-        $completedAppointments = (clone $appointmentsToday)->where('appointment_status', 'completed')->count();
+        $statusCounts = DB::table('appointments')
+            ->whereDate('appointment_date', $today)
+            ->select('appointment_status')
+            ->selectRaw('COUNT(*) as status_count')
+            ->groupBy('appointment_status')
+            ->pluck('status_count', 'appointment_status')
+            ->map(static fn (int|string $count): int => (int) $count)
+            ->all();
+        $appointmentStatusCounts = array_replace(
+            array_fill_keys(['pending', 'confirmed', 'arrived', 'in_service', 'completed', 'cancelled'], 0),
+            $statusCounts,
+        );
+        $appointmentCount = array_sum(array_diff_key($appointmentStatusCounts, ['cancelled' => true]));
+        $completedAppointments = $appointmentStatusCounts['completed'];
         $pendingAppointments = DB::table('appointments')
             ->whereDate('appointment_date', '>=', $today)
             ->whereIn('appointment_status', ['pending', 'confirmed'])
             ->count();
 
-        $therapistCount = Therapist::query()->count();
-        $availableTherapistCount = Therapist::query()->active()->where('availability_status', 'available')->count();
         $adminExtras = null;
         if ($request->user()->isAdmin()) {
             $adminExtras = [
@@ -51,6 +60,10 @@ class DashboardController extends Controller
 
         $upcomingAppointments = $this->upcomingAppointments($today, $now);
         $therapists = Therapist::query()
+            ->active()
+            ->with(['schedules' => static function ($query) use ($today): void {
+                $query->whereDate('schedule_date', $today)->orderBy('start_time');
+            }])
             ->with(['appointments' => static function ($query) use ($today): void {
                 $query->where('appointment_date', $today)
                     ->where('appointment_status', 'in_service')
@@ -59,6 +72,20 @@ class DashboardController extends Controller
             }])
             ->orderBy('therapist_name')
             ->get();
+        $availableTherapistCount = 0;
+        $currentTime = $now->format('H:i:s');
+        foreach ($therapists as $therapist) {
+            $isScheduledNow = $therapist->schedules->contains(
+                static fn ($schedule): bool => $schedule->start_time <= $currentTime && $schedule->end_time > $currentTime,
+            );
+            $availabilityStatus = $isScheduledNow ? $therapist->availability_status : 'off_duty';
+            $therapist->setAttribute('dashboard_availability_status', $availabilityStatus);
+
+            if ($availabilityStatus === 'available') {
+                $availableTherapistCount++;
+            }
+        }
+        $therapistCount = $therapists->count();
         $weekly = $this->weeklySales($now);
 
         $viewData = [
@@ -66,6 +93,7 @@ class DashboardController extends Controller
             'todaySales' => round((float) $salesToday->total_sales, 2),
             'paidTransactionsToday' => (int) $salesToday->transaction_count,
             'todayAppointments' => $appointmentCount,
+            'appointmentStatusCounts' => $appointmentStatusCounts,
             'completedAppointments' => $completedAppointments,
             'pendingAppointments' => $pendingAppointments,
             'availableTherapists' => $availableTherapistCount,

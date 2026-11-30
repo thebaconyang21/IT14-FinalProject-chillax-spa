@@ -111,7 +111,7 @@ class ReportRange
     public function chartBuckets(): array
     {
         return match ($this->period) {
-            'daily' => array_map(fn (int $hour): array => ['key' => $hour, 'label' => CarbonImmutable::createFromTime($hour, 0, 0, 'Asia/Manila')->format('g A')], range(11, 23)),
+            'daily' => array_map(fn (int $hour): array => ['key' => $hour, 'label' => CarbonImmutable::createFromTime($hour, 0, 0, 'Asia/Manila')->format('g A')], range(10, 23)),
             'yearly' => array_map(fn (int $month): array => ['key' => $month, 'label' => CarbonImmutable::createFromDate((int) $this->start->format('Y'), $month, 1, 'Asia/Manila')->format('M')], range(1, 12)),
             default => $this->dayBuckets(),
         };
