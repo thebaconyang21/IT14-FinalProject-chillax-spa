@@ -99,7 +99,7 @@
                                         <form method="POST" action="{{ route('customers.destroy', $customer) }}" data-confirm-delete data-record-name="{{ $customer->customer_name }}">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-700 transition hover:bg-red-50">Delete</button>
+                                            <button type="submit" class="rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-700 transition hover:bg-red-50">Archive</button>
                                         </form>
                                     </div>
                                 </td>
@@ -450,7 +450,7 @@
         document.addEventListener('submit', (event) => {
             const form = event.target;
 
-            if (form.matches('[data-confirm-delete]') && !window.confirm(`Delete "${form.dataset.recordName}"?`)) {
+            if (form.matches('[data-confirm-delete]') && !window.confirm(`Archive "${form.dataset.recordName}"?`)) {
                 event.preventDefault();
             }
         });

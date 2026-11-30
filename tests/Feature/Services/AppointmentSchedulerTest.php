@@ -30,9 +30,10 @@ class AppointmentSchedulerTest extends TestCase
             '2026-11-27 12:30:00',
             $scheduler->endTime($service, '2026-11-27', '11:00')->format('Y-m-d H:i:s'),
         );
-        $this->assertSame(300.0, $scheduler->priceFor($service, '11:00'));
-        $this->assertSame(300.0, $scheduler->priceFor($service, '15:59'));
-        $this->assertSame(350.0, $scheduler->priceFor($service, '16:00'));
+        $this->assertSame(300.0, $scheduler->priceFor($service, '2026-11-27', '10:00'));
+        $this->assertSame(300.0, $scheduler->priceFor($service, '2026-11-27', '14:59'));
+        $this->assertSame(350.0, $scheduler->priceFor($service, '2026-11-27', '15:00'));
+        $this->assertSame(350.0, $scheduler->priceFor($service, '2026-11-28', '10:00'));
 
         $happyHourUnavailableService = Service::create([
             'service_name' => 'Regular Only Massage',
@@ -40,8 +41,9 @@ class AppointmentSchedulerTest extends TestCase
             'happy_hour_price' => null,
             'regular_price' => 400,
         ]);
-        $this->assertNull($scheduler->priceFor($happyHourUnavailableService, '15:00'));
-        $this->assertSame(400.0, $scheduler->priceFor($happyHourUnavailableService, '16:00'));
+        $this->assertNull($scheduler->priceFor($happyHourUnavailableService, '2026-11-27', '14:59'));
+        $this->assertSame(400.0, $scheduler->priceFor($happyHourUnavailableService, '2026-11-27', '15:00'));
+        $this->assertSame(400.0, $scheduler->priceFor($happyHourUnavailableService, '2026-11-28', '10:00'));
     }
 
     public function test_therapist_free_check_requires_full_schedule_and_non_overlapping_appointments(): void
@@ -59,7 +61,7 @@ class AppointmentSchedulerTest extends TestCase
             'therapist_name' => 'Off Duty Therapist',
             'availability_status' => 'off_duty',
         ]);
-        TherapistSchedule::create([
+        $schedule = TherapistSchedule::create([
             'therapist_id' => $therapist->id,
             'schedule_date' => '2026-11-27',
             'start_time' => '11:00:00',
@@ -87,6 +89,9 @@ class AppointmentSchedulerTest extends TestCase
         $appointment->update(['appointment_status' => 'cancelled']);
         $this->assertTrue($scheduler->therapistIsFree($therapist, '2026-11-27', $start, $end));
 
+        $schedule->delete();
+        $this->assertFalse($scheduler->therapistIsFree($therapist, '2026-11-27', $start, $end));
+
         $outsideScheduleTherapist = Therapist::create(['therapist_name' => 'Short Schedule Therapist']);
         TherapistSchedule::create([
             'therapist_id' => $outsideScheduleTherapist->id,
@@ -111,12 +116,16 @@ class AppointmentSchedulerTest extends TestCase
             'therapist_name' => 'Available Therapist',
             'availability_status' => 'available',
         ]);
+        $inactiveTherapist = Therapist::create([
+            'therapist_name' => 'Inactive Therapist',
+            'is_active' => false,
+        ]);
         $offDutyTherapist = Therapist::create([
             'therapist_name' => 'Off Duty Therapist',
             'availability_status' => 'off_duty',
         ]);
 
-        foreach ([$availableTherapist, $offDutyTherapist] as $therapist) {
+        foreach ([$availableTherapist, $offDutyTherapist, $inactiveTherapist] as $therapist) {
             foreach (['2026-11-27', '2026-11-28'] as $date) {
                 TherapistSchedule::create([
                     'therapist_id' => $therapist->id,

@@ -10,6 +10,7 @@ use App\Models\TherapistSchedule;
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class AppointmentManagementTest extends TestCase
@@ -162,7 +163,7 @@ class AppointmentManagementTest extends TestCase
             'service_id' => $service->id,
             'therapist_id' => $therapist->id,
             'appointment_date' => '2026-11-27',
-            'appointment_time' => '11:00',
+            'appointment_time' => '10:00',
         ])->assertRedirect(route('appointments', ['date' => '2026-11-27']))
             ->assertSessionHas('success', 'Appointment created successfully.');
 
@@ -174,7 +175,7 @@ class AppointmentManagementTest extends TestCase
             'therapist_id' => $therapist->id,
             'user_id' => $cashier->id,
             'appointment_date' => '2026-11-27',
-            'appointment_time' => '11:00',
+            'appointment_time' => '10:00',
             'reserved_price' => 300,
             'appointment_status' => 'pending',
         ]);
@@ -184,7 +185,7 @@ class AppointmentManagementTest extends TestCase
             'service_id' => $service->id,
             'therapist_id' => $therapist->id,
             'appointment_date' => '2026-11-27',
-            'appointment_time' => '11:00',
+            'appointment_time' => '10:00',
         ])->assertRedirect(route('appointments', ['date' => '2026-11-27']))
             ->assertSessionHas('success', 'Appointment updated successfully.');
 
@@ -223,7 +224,7 @@ class AppointmentManagementTest extends TestCase
         $this->actingAs($cashier)->from(route('appointments'))->post(route('appointments.store'), [
             ...$baseInput,
             'appointment_date' => '2026-11-27',
-            'appointment_time' => '10:00',
+            'appointment_time' => '09:00',
         ])->assertRedirect(route('appointments'))
             ->assertSessionHasErrors([
                 'appointment_time' => 'The appointment date and time cannot be in the past.',
@@ -232,10 +233,10 @@ class AppointmentManagementTest extends TestCase
         $this->actingAs($cashier)->from(route('appointments'))->post(route('appointments.store'), [
             ...$baseInput,
             'appointment_date' => '2026-11-28',
-            'appointment_time' => '10:00',
+            'appointment_time' => '09:00',
         ])->assertRedirect(route('appointments'))
             ->assertSessionHasErrors([
-                'appointment_time' => 'Appointments must start at or after 11:00 AM.',
+                'appointment_time' => 'Appointments must start at or after 10:00 AM.',
             ]);
 
         $this->actingAs($cashier)->from(route('appointments'))->post(route('appointments.store'), [
@@ -453,8 +454,8 @@ class AppointmentManagementTest extends TestCase
         return TherapistSchedule::create([
             'therapist_id' => $therapist->id,
             'schedule_date' => $date,
-            'start_time' => '11:00:00',
-            'end_time' => '23:00:00',
+            'start_time' => Carbon::createFromFormat('H:i', config('spa.operating_hours.start'))->format('H:i:s'),
+            'end_time' => Carbon::createFromFormat('H:i', config('spa.operating_hours.end'))->format('H:i:s'),
         ]);
     }
 

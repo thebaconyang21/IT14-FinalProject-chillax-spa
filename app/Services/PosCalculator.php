@@ -10,18 +10,24 @@ use Illuminate\Validation\ValidationException;
 class PosCalculator
 {
     /** @return array{service_price: float, addons: Collection<int, array{addon: Addon, price: float}>, subtotal: float, commission: float} */
-    public function calculate(Service $service, array $addonIds, bool $appointmentLine, string $time, ?float $reservedPrice = null): array
-    {
+    public function calculate(
+        Service $service,
+        array $addonIds,
+        bool $appointmentLine,
+        string $date,
+        string $time,
+        ?float $reservedPrice = null,
+    ): array {
         if ($appointmentLine) {
             $servicePrice = (float) $reservedPrice;
         } else {
-            $servicePrice = app(AppointmentScheduler::class)->priceFor($service, $time);
+            $servicePrice = app(AppointmentScheduler::class)->priceFor($service, $date, $time);
             if ($servicePrice === null) {
                 throw ValidationException::withMessages(['lines' => "{$service->service_name} is not offered at this time."]);
             }
         }
 
-        $addons = Addon::query()->whereIn('id', $addonIds)->get()->keyBy('id');
+        $addons = Addon::query()->active()->whereIn('id', $addonIds)->get()->keyBy('id');
         if ($addons->count() !== count(array_unique($addonIds))) {
             throw ValidationException::withMessages(['lines' => 'One or more selected add-ons are invalid.']);
         }
@@ -46,7 +52,7 @@ class PosCalculator
             'service_price' => round($servicePrice, 2),
             'addons' => $pricedAddons,
             'subtotal' => $subtotal,
-            'commission' => round($subtotal * (float) config('spa.therapist_share'), 2),
+            'commission' => round($subtotal * (float) config('spa.commission_split.therapist'), 2),
         ];
     }
 }

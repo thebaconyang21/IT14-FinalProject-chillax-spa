@@ -65,8 +65,8 @@ class AppointmentController extends Controller
         }
 
         $customers = Customer::query()->orderBy('customer_name')->get(['id', 'customer_name', 'contact_number']);
-        $services = Service::query()->orderBy('service_name')->get();
-        $therapists = Therapist::query()->orderBy('therapist_name')->get();
+        $services = Service::query()->active()->orderBy('service_name')->get();
+        $therapists = Therapist::query()->active()->orderBy('therapist_name')->get();
 
         return view('appointments', compact(
             'appointments',
@@ -84,11 +84,12 @@ class AppointmentController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate($this->appointmentRules(), $this->appointmentMessages());
-        $service = Service::query()->findOrFail($validated['service_id']);
-        $therapist = Therapist::query()->findOrFail($validated['therapist_id']);
+        $service = Service::query()->active()->findOrFail($validated['service_id']);
+        $therapist = Therapist::query()->active()->findOrFail($validated['therapist_id']);
 
         return DB::transaction(function () use ($validated, $service, $therapist): RedirectResponse {
             $lockedTherapist = Therapist::query()
+                ->active()
                 ->whereKey($therapist->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -172,10 +173,11 @@ class AppointmentController extends Controller
             }
 
             $lockedTherapist = Therapist::query()
+                ->active()
                 ->whereKey($validated['therapist_id'])
                 ->lockForUpdate()
                 ->firstOrFail();
-            $service = Service::query()->findOrFail($validated['service_id']);
+            $service = Service::query()->active()->findOrFail($validated['service_id']);
             $customer = $this->customerFromValidatedInput($validated);
             $reservedPrice = $this->assertSlotIsAvailable(
                 $service,
@@ -265,7 +267,7 @@ class AppointmentController extends Controller
             'appointment_time' => ['required', 'date_format:H:i'],
             'appointment_id' => ['nullable', 'integer', 'exists:appointments,id'],
         ]);
-        $service = Service::query()->findOrFail($validated['service_id']);
+        $service = Service::query()->active()->findOrFail($validated['service_id']);
         $therapists = $this->scheduler->availableTherapists(
             $service,
             $validated['appointment_date'],
@@ -287,11 +289,11 @@ class AppointmentController extends Controller
     private function appointmentRules(): array
     {
         return [
-            'customer_id' => ['required_without:new_customer_name', 'integer', 'exists:customers,id'],
+            'customer_id' => ['required_without:new_customer_name', 'integer', Rule::exists('customers', 'id')->whereNull('deleted_at')],
             'new_customer_name' => ['required_without:customer_id', 'string', 'max:100'],
             'new_customer_contact' => ['nullable', 'string', Rule::regex('/^(09|\+639)\d{9}$/')],
-            'service_id' => ['required', 'integer', 'exists:services,id'],
-            'therapist_id' => ['required', 'integer', 'exists:therapists,id'],
+            'service_id' => ['required', 'integer', Rule::exists('services', 'id')->where('is_active', true)],
+            'therapist_id' => ['required', 'integer', Rule::exists('therapists', 'id')->where('is_active', true)],
             'appointment_date' => ['required', 'date', 'after_or_equal:today'],
             'appointment_time' => ['required', 'date_format:H:i'],
         ];
@@ -338,19 +340,24 @@ class AppointmentController extends Controller
             ]);
         }
 
-        if ($start->format('H:i') < '11:00') {
+        $openingTime = (string) config('spa.operating_hours.start');
+        $closingTime = (string) config('spa.operating_hours.end');
+        $openingTimeLabel = Carbon::createFromFormat('H:i', $openingTime)->format('g:i A');
+        $closingTimeLabel = Carbon::createFromFormat('H:i', $closingTime)->format('g:i A');
+
+        if ($start->format('H:i') < $openingTime) {
             throw ValidationException::withMessages([
-                'appointment_time' => 'Appointments must start at or after 11:00 AM.',
+                'appointment_time' => "Appointments must start at or after {$openingTimeLabel}.",
             ]);
         }
 
-        if ($end->gt(Carbon::parse($date.' 23:00:00'))) {
+        if ($end->gt(Carbon::parse($date.' '.$closingTime))) {
             throw ValidationException::withMessages([
-                'appointment_time' => 'Appointments must end by 11:00 PM.',
+                'appointment_time' => "Appointments must end by {$closingTimeLabel}.",
             ]);
         }
 
-        $price = $this->scheduler->priceFor($service, $time);
+        $price = $this->scheduler->priceFor($service, $date, $time);
 
         if ($price === null) {
             throw ValidationException::withMessages([

@@ -115,7 +115,7 @@ class CustomerManagementTest extends TestCase
         $this->assertCount(10, $response->json('transactions'));
     }
 
-    public function test_admin_can_create_update_and_delete_a_customer(): void
+    public function test_admin_can_create_update_and_archive_a_customer(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
 
@@ -143,9 +143,10 @@ class CustomerManagementTest extends TestCase
 
         $this->actingAs($admin)->delete(route('customers.destroy', $customer))
             ->assertRedirect(route('customers'))
-            ->assertSessionHas('success', 'Customer deleted successfully.');
+            ->assertSessionHas('success', 'Customer archived successfully.');
 
-        $this->assertDatabaseMissing('customers', ['id' => $customer->id]);
+        $this->assertSoftDeleted($customer);
+        $this->assertModelExists(Customer::withTrashed()->findOrFail($customer->id));
     }
 
     public function test_customer_contact_number_requires_a_valid_ph_mobile_number(): void
@@ -154,7 +155,7 @@ class CustomerManagementTest extends TestCase
             ->from(route('customers'))
             ->post(route('customers.store'), [
                 'customer_name' => 'Invalid Phone',
-                'contact_number' => '0917 123 4567',
+                'contact_number' => '0917 123 456',
             ]);
 
         $response->assertRedirect(route('customers'))
@@ -182,7 +183,7 @@ class CustomerManagementTest extends TestCase
         $this->assertDatabaseMissing('customers', ['customer_name' => 'Duplicate Customer']);
     }
 
-    public function test_customer_cannot_be_deleted_when_it_has_an_appointment(): void
+    public function test_customer_with_appointment_history_can_be_archived_and_remains_related(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $customer = Customer::create(['customer_name' => 'Booked Customer']);
@@ -193,7 +194,7 @@ class CustomerManagementTest extends TestCase
         ]);
         $therapist = Therapist::create(['therapist_name' => 'Therapist A']);
 
-        Appointment::create([
+        $appointment = Appointment::create([
             'customer_id' => $customer->id,
             'therapist_id' => $therapist->id,
             'service_id' => $service->id,
@@ -205,22 +206,76 @@ class CustomerManagementTest extends TestCase
 
         $this->actingAs($admin)->delete(route('customers.destroy', $customer))
             ->assertRedirect(route('customers'))
-            ->assertSessionHas('error', 'This customer has existing records and cannot be deleted.');
+            ->assertSessionHas('success', 'Customer archived successfully.');
 
-        $this->assertModelExists($customer);
+        $this->assertSoftDeleted($customer);
+        $this->assertSame($customer->id, $appointment->fresh()->customer->id);
+
+        $appointments = $this->actingAs(User::factory()->create(['role' => 'cashier']))->get(route('appointments'));
+        $this->assertSame([], $appointments->viewData('customers')->modelKeys());
     }
 
-    public function test_customer_cannot_be_deleted_when_it_has_a_transaction(): void
+    public function test_customer_with_transaction_history_can_be_archived_and_remains_related(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $customer = Customer::create(['customer_name' => 'Transaction Customer']);
-        $this->createTransaction($customer, $admin, '2026-11-20 11:00:00', 'unpaid');
+        $transaction = $this->createTransaction($customer, $admin, '2026-11-20 11:00:00', 'unpaid');
 
         $this->actingAs($admin)->delete(route('customers.destroy', $customer))
             ->assertRedirect(route('customers'))
-            ->assertSessionHas('error', 'This customer has existing records and cannot be deleted.');
+            ->assertSessionHas('success', 'Customer archived successfully.');
 
-        $this->assertModelExists($customer);
+        $this->assertSoftDeleted($customer);
+        $this->assertSame($customer->id, $transaction->fresh()->customer->id);
+    }
+
+    public function test_contact_number_can_be_reused_after_customer_is_archived(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $customer = Customer::create([
+            'customer_name' => 'Archived Customer',
+            'contact_number' => '09171234567',
+        ]);
+        $this->actingAs($admin)->delete(route('customers.destroy', $customer))
+            ->assertRedirect(route('customers'))
+            ->assertSessionHas('success', 'Customer archived successfully.');
+
+        $this->actingAs($admin)->post(route('customers.store'), [
+            'customer_name' => 'Replacement Customer',
+            'contact_number' => '09171234567',
+        ])->assertRedirect(route('customers'))
+            ->assertSessionHas('success', 'Customer added successfully.');
+
+        $this->assertDatabaseHas('customers', [
+            'customer_name' => 'Replacement Customer',
+            'contact_number' => '09171234567',
+            'deleted_at' => null,
+        ]);
+    }
+
+    public function test_cashier_can_create_and_update_customer_with_normalized_input(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+
+        $this->actingAs($cashier)->post(route('customers.store'), [
+            'customer_name' => '  Walk-in Customer  ',
+            'contact_number' => '0917 123-4567',
+        ])->assertRedirect(route('customers'))
+            ->assertSessionHas('success', 'Customer added successfully.');
+
+        $customer = Customer::query()->where('contact_number', '09171234567')->firstOrFail();
+
+        $this->actingAs($cashier)->put(route('customers.update', $customer), [
+            'customer_name' => '  Updated Walk-in  ',
+            'contact_number' => '0917-123-4567',
+        ])->assertRedirect(route('customers'))
+            ->assertSessionHas('success', 'Customer updated successfully.');
+
+        $this->assertDatabaseHas('customers', [
+            'id' => $customer->id,
+            'customer_name' => 'Updated Walk-in',
+            'contact_number' => '09171234567',
+        ]);
     }
 
     private function createTransaction(

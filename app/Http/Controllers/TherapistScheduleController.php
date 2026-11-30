@@ -2,23 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\TherapistSchedules\StoreTherapistScheduleRequest;
+use App\Http\Requests\TherapistSchedules\UpdateTherapistScheduleRequest;
 use App\Models\Therapist;
 use App\Models\TherapistSchedule;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class TherapistScheduleController extends Controller
 {
-    public function store(Request $request): RedirectResponse
+    public function store(StoreTherapistScheduleRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'therapist_id' => ['required', 'integer', 'exists:therapists,id'],
-            'schedule_date' => ['required', 'date', 'after_or_equal:today'],
-            'start_time' => ['required', 'date_format:H:i'],
-            'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
-        ]);
+        $validated = $request->validated();
         $validated['start_time'] .= ':00';
         $validated['end_time'] .= ':00';
 
@@ -44,14 +40,9 @@ class TherapistScheduleController extends Controller
         return redirect()->route('therapists')->with('success', 'Schedule added successfully.');
     }
 
-    public function update(Request $request, TherapistSchedule $schedule): RedirectResponse
+    public function update(UpdateTherapistScheduleRequest $request, TherapistSchedule $schedule): RedirectResponse
     {
-        $validated = $request->validate([
-            'therapist_id' => ['required', 'integer', 'exists:therapists,id'],
-            'schedule_date' => ['required', 'date'],
-            'start_time' => ['required', 'date_format:H:i'],
-            'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
-        ]);
+        $validated = $request->validated();
         $validated['start_time'] .= ':00';
         $validated['end_time'] .= ':00';
 
@@ -84,7 +75,7 @@ class TherapistScheduleController extends Controller
     {
         $schedule->delete();
 
-        return redirect()->route('therapists')->with('success', 'Schedule deleted successfully.');
+        return redirect()->route('therapists')->with('success', 'Schedule archived successfully.');
     }
 
     /**

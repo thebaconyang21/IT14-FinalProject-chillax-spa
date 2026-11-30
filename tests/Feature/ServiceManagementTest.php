@@ -46,13 +46,13 @@ class ServiceManagementTest extends TestCase
             ->assertSee('Database Add-on')
             ->assertSee('₱150.00')
             ->assertSee('-', false)
-            ->assertSee('Happy Hour:')
-            ->assertSee('11:00 AM - 4:00 PM')
+            ->assertSee('Happy Hour (weekdays):')
+            ->assertSee('10:00 AM - 3:00 PM')
             ->assertDontSee('Swedish Massage')
             ->assertSee('Add Service');
     }
 
-    public function test_admin_can_create_update_and_delete_a_service(): void
+    public function test_admin_can_create_update_and_deactivate_a_service(): void
     {
         $admin = $this->admin();
 
@@ -85,9 +85,16 @@ class ServiceManagementTest extends TestCase
 
         $this->actingAs($admin)->delete(route('services.destroy', $service))
             ->assertRedirect(route('services'))
-            ->assertSessionHas('success', 'Service deleted successfully.');
+            ->assertSessionHas('success', 'Service deactivated successfully.');
 
-        $this->assertDatabaseMissing('services', ['id' => $service->id]);
+        $this->assertDatabaseHas('services', ['id' => $service->id, 'is_active' => false]);
+        $this->assertModelExists($service);
+
+        $this->actingAs($admin)->patch(route('services.toggle', $service))
+            ->assertRedirect(route('services'))
+            ->assertSessionHas('success', 'Service activated successfully.');
+
+        $this->assertDatabaseHas('services', ['id' => $service->id, 'is_active' => true]);
     }
 
     public function test_service_requires_at_least_one_price(): void
@@ -105,7 +112,20 @@ class ServiceManagementTest extends TestCase
         $this->assertDatabaseMissing('services', ['service_name' => 'Unpriced Massage']);
     }
 
-    public function test_service_cannot_be_deleted_when_used_by_an_appointment(): void
+    public function test_service_rejects_negative_prices(): void
+    {
+        $this->actingAs($this->admin())->from(route('services'))->post(route('services.store'), [
+            'service_name' => 'Negative Price Massage',
+            'duration' => 60,
+            'happy_hour_price' => -1,
+            'regular_price' => 350,
+        ])->assertRedirect(route('services'))
+            ->assertSessionHasErrors('happy_hour_price');
+
+        $this->assertDatabaseMissing('services', ['service_name' => 'Negative Price Massage']);
+    }
+
+    public function test_service_with_appointment_history_can_be_deactivated_without_deleting_history(): void
     {
         $admin = $this->admin();
         $service = Service::create([
@@ -128,12 +148,13 @@ class ServiceManagementTest extends TestCase
 
         $this->actingAs($admin)->delete(route('services.destroy', $service))
             ->assertRedirect(route('services'))
-            ->assertSessionHas('error', 'This service is already used in records and cannot be deleted.');
+            ->assertSessionHas('success', 'Service deactivated successfully.');
 
-        $this->assertModelExists($service);
+        $this->assertDatabaseHas('services', ['id' => $service->id, 'is_active' => false]);
+        $this->assertSame($service->id, Appointment::query()->firstOrFail()->service->id);
     }
 
-    public function test_service_cannot_be_deleted_when_used_by_a_transaction_detail(): void
+    public function test_service_with_transaction_history_can_be_deactivated_without_deleting_history(): void
     {
         $admin = $this->admin();
         $service = Service::create([
@@ -165,9 +186,42 @@ class ServiceManagementTest extends TestCase
 
         $this->actingAs($admin)->delete(route('services.destroy', $service))
             ->assertRedirect(route('services'))
-            ->assertSessionHas('error', 'This service is already used in records and cannot be deleted.');
+            ->assertSessionHas('success', 'Service deactivated successfully.');
 
-        $this->assertModelExists($service);
+        $this->assertDatabaseHas('services', ['id' => $service->id, 'is_active' => false]);
+        $this->assertSame($service->id, TransactionDetail::query()->firstOrFail()->service->id);
+    }
+
+    public function test_inactive_services_are_visible_to_admin_but_hidden_from_booking_and_pos_choices(): void
+    {
+        $admin = $this->admin();
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $activeService = Service::create([
+            'service_name' => 'Active Massage',
+            'duration' => 60,
+            'regular_price' => 350,
+        ]);
+        $inactiveService = Service::create([
+            'service_name' => 'Inactive Massage',
+            'duration' => 60,
+            'regular_price' => 350,
+            'is_active' => false,
+        ]);
+
+        $this->actingAs($admin)->get(route('services'))
+            ->assertOk()
+            ->assertSee('Active Massage')
+            ->assertSee('Inactive Massage')
+            ->assertSee('Inactive');
+
+        $appointments = $this->actingAs($cashier)->get(route('appointments'));
+        $appointments->assertOk();
+        $this->assertSame([$activeService->id], $appointments->viewData('services')->modelKeys());
+
+        $pos = $this->actingAs($cashier)->get(route('pos'));
+        $pos->assertOk();
+        $this->assertSame([$activeService->id], $pos->viewData('services')->modelKeys());
+        $this->assertModelExists($inactiveService);
     }
 
     private function admin(): User

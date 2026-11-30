@@ -17,12 +17,19 @@ class AppointmentScheduler
         return Carbon::parse($date.' '.$time)->addMinutes((int) $service->duration);
     }
 
-    public function priceFor(Service $service, string $time): ?float
+    public function isHappyHour(string $date, string $time): bool
     {
         $time = Carbon::parse($time)->format('H:i');
-        $isHappyHour = $time >= config('spa.happy_hour_start')
-            && $time < config('spa.happy_hour_end');
-        $price = $isHappyHour ? $service->happy_hour_price : $service->regular_price;
+        $weekday = (int) Carbon::parse($date)->format('N');
+
+        return in_array($weekday, (array) config('spa.happy_hour.weekdays'), true)
+            && $time >= config('spa.happy_hour.start')
+            && $time < config('spa.happy_hour.end');
+    }
+
+    public function priceFor(Service $service, string $date, string $time): ?float
+    {
+        $price = $this->isHappyHour($date, $time) ? $service->happy_hour_price : $service->regular_price;
 
         return $price === null ? null : (float) $price;
     }
@@ -94,6 +101,7 @@ class AppointmentScheduler
         $end = $this->endTime($service, $date, $time);
 
         $therapists = Therapist::query()
+            ->active()
             ->when($date === now()->toDateString(), function (Builder $query): void {
                 $query->where('availability_status', '!=', 'off_duty');
             })

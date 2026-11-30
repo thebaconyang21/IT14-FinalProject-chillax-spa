@@ -70,7 +70,7 @@ class TherapistScheduleManagementTest extends TestCase
         $this->assertModelExists($existingSchedule);
     }
 
-    public function test_schedule_update_ignores_itself_rejects_other_overlaps_and_delete_removes_schedule(): void
+    public function test_schedule_update_ignores_itself_rejects_overlaps_and_archiving_preserves_the_record(): void
     {
         $this->travelTo('2026-11-27 08:00:00');
         $admin = User::factory()->create(['role' => 'admin']);
@@ -119,8 +119,8 @@ class TherapistScheduleManagementTest extends TestCase
 
         $this->actingAs($admin)->delete(route('therapist-schedules.destroy', $otherSchedule))
             ->assertRedirect(route('therapists'))
-            ->assertSessionHas('success', 'Schedule deleted successfully.');
+            ->assertSessionHas('success', 'Schedule archived successfully.');
 
-        $this->assertDatabaseMissing('therapist_schedules', ['id' => $otherSchedule->id]);
+        $this->assertSoftDeleted($otherSchedule);
     }
 }

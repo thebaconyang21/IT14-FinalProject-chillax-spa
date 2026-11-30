@@ -106,7 +106,9 @@
                                                 {{ $user->is_active ? 'Deactivate' : 'Activate' }}
                                             </button>
                                         </form>
-                                        <button type="button" data-user-action="delete" data-delete-url="{{ route('users.destroy', $user) }}" data-delete-name="{{ $user->name }}" class="rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-700 transition hover:bg-red-50">Delete</button>
+                                        @if ($user->is_active)
+                                            <button type="button" data-user-action="delete" data-delete-url="{{ route('users.destroy', $user) }}" data-delete-name="{{ $user->name }}" class="rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-700 transition hover:bg-red-50">Deactivate</button>
+                                        @endif
                                     @endif
                                 </div>
                             </td>
@@ -200,13 +202,13 @@
             <div class="flex h-11 w-11 items-center justify-center rounded-full bg-red-50 text-red-700">
                 <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/></svg>
             </div>
-            <h2 id="delete-modal-title" class="mt-4 text-lg font-semibold text-ink">Delete User</h2>
-            <p class="mt-2 text-sm leading-relaxed text-ink/65">Are you sure you want to delete <strong id="delete-user-name" class="text-ink"></strong>? This action cannot be undone.</p>
+            <h2 id="delete-modal-title" class="mt-4 text-lg font-semibold text-ink">Deactivate User</h2>
+            <p class="mt-2 text-sm leading-relaxed text-ink/65">Deactivate <strong id="delete-user-name" class="text-ink"></strong>? This prevents sign-in while preserving the user&apos;s history.</p>
             <form id="delete-form" method="POST" action="{{ route('users') }}" class="mt-6 flex justify-end gap-3">
                 @csrf
                 @method('DELETE')
                 <button id="cancel-delete" type="button" class="min-h-10 rounded-lg border border-maroon/15 px-4 text-sm font-medium text-ink transition hover:bg-maroon/5">Cancel</button>
-                <button type="submit" class="min-h-10 rounded-lg bg-red-700 px-4 text-sm font-semibold text-white transition hover:bg-red-800">Delete</button>
+                <button type="submit" class="min-h-10 rounded-lg bg-red-700 px-4 text-sm font-semibold text-white transition hover:bg-red-800">Deactivate</button>
             </form>
         </section>
     </div>

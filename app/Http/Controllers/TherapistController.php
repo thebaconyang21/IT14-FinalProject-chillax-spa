@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Therapists\StoreTherapistRequest;
+use App\Http\Requests\Therapists\UpdateTherapistRequest;
 use App\Models\Commission;
 use App\Models\Therapist;
 use App\Models\TherapistSchedule;
@@ -13,7 +15,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class TherapistController extends Controller
@@ -51,7 +52,7 @@ class TherapistController extends Controller
             ->get();
 
         $totalTherapists = Therapist::query()->count();
-        $availableTherapists = Therapist::query()->where('availability_status', 'available')->count();
+        $availableTherapists = Therapist::query()->active()->where('availability_status', 'available')->count();
         $totalCommission = Commission::query()
             ->whereBetween('commission_date', $commissionDateRange)
             ->sum('commission_amount');
@@ -67,39 +68,34 @@ class TherapistController extends Controller
         ));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreTherapistRequest $request): RedirectResponse
     {
-        $validated = $request->validate($this->therapistRules(), $this->therapistMessages());
-
-        Therapist::create($validated);
+        Therapist::create($request->validated());
 
         return redirect()->route('therapists')->with('success', 'Therapist added successfully.');
     }
 
-    public function update(Request $request, Therapist $therapist): RedirectResponse
+    public function update(UpdateTherapistRequest $request, Therapist $therapist): RedirectResponse
     {
-        $validated = $request->validate($this->therapistRules(), $this->therapistMessages());
-
-        $therapist->update($validated);
+        $therapist->update($request->validated());
 
         return redirect()->route('therapists')->with('success', 'Therapist updated successfully.');
     }
 
+    public function toggle(Therapist $therapist): RedirectResponse
+    {
+        $isActive = ! $therapist->is_active;
+        $therapist->update(['is_active' => $isActive]);
+
+        return redirect()->route('therapists')
+            ->with('success', $isActive ? 'Therapist activated successfully.' : 'Therapist deactivated successfully.');
+    }
+
     public function destroy(Therapist $therapist): RedirectResponse
     {
-        if ($therapist->appointments()->exists()
-            || $therapist->transactionDetails()->exists()
-            || $therapist->commissions()->exists()) {
-            return redirect()->route('therapists')
-                ->with('error', 'This therapist has existing records. Set them to Off Duty instead.');
-        }
+        $therapist->update(['is_active' => false]);
 
-        $therapist->getConnection()->transaction(function () use ($therapist): void {
-            $therapist->schedules()->delete();
-            $therapist->delete();
-        });
-
-        return redirect()->route('therapists')->with('success', 'Therapist deleted successfully.');
+        return redirect()->route('therapists')->with('success', 'Therapist deactivated successfully.');
     }
 
     public function show(Therapist $therapist): JsonResponse
@@ -157,27 +153,5 @@ class TherapistController extends Controller
                 ]
             )->values(),
         ]);
-    }
-
-    /**
-     * @return array<string, array<int, string|object>>
-     */
-    private function therapistRules(): array
-    {
-        return [
-            'therapist_name' => ['required', 'string', 'max:100'],
-            'contact_number' => ['nullable', 'string', Rule::regex('/^(09|\+639)\d{9}$/')],
-            'availability_status' => ['required', Rule::in(['available', 'in_service', 'off_duty'])],
-        ];
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function therapistMessages(): array
-    {
-        return [
-            'contact_number.regex' => 'Enter a valid PH mobile number, e.g. 09171234567.',
-        ];
     }
 }

@@ -27,13 +27,13 @@ class TherapistScheduleSeederTest extends TestCase
         $this->assertDatabaseHas('therapist_schedules', [
             'therapist_id' => $therapists[0]->id,
             'schedule_date' => '2026-11-27',
-            'start_time' => '11:00:00',
+            'start_time' => '10:00:00',
             'end_time' => '23:00:00',
         ]);
         $this->assertDatabaseHas('therapist_schedules', [
             'therapist_id' => $therapists[1]->id,
             'schedule_date' => '2026-12-10',
-            'start_time' => '11:00:00',
+            'start_time' => '10:00:00',
             'end_time' => '23:00:00',
         ]);
     }

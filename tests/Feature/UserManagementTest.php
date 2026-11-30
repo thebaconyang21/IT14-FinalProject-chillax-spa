@@ -50,7 +50,7 @@ class UserManagementTest extends TestCase
             ->assertDontSee('Jane Dela Cruz');
     }
 
-    public function test_admin_can_create_update_and_delete_a_user_and_password_is_hashed_once(): void
+    public function test_admin_can_create_update_and_deactivate_a_user_and_password_is_hashed_once(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'username' => 'root_admin']);
 
@@ -98,9 +98,10 @@ class UserManagementTest extends TestCase
 
         $this->actingAs($admin)->delete(route('users.destroy', $user))
             ->assertRedirect(route('users'))
-            ->assertSessionHas('success', 'User deleted successfully.');
+            ->assertSessionHas('success', 'User deactivated successfully.');
 
-        $this->assertDatabaseMissing('users', ['id' => $user->id]);
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'is_active' => false]);
+        $this->assertModelExists($user);
     }
 
     public function test_store_validation_rejects_invalid_username_and_unconfirmed_password(): void
@@ -161,7 +162,7 @@ class UserManagementTest extends TestCase
 
         $this->actingAs($admin)->delete(route('users.destroy', $admin))
             ->assertRedirect(route('users'))
-            ->assertSessionHas('error', 'You cannot delete your own account.');
+            ->assertSessionHas('error', 'You cannot deactivate your own account.');
 
         $admin->refresh();
         $this->assertSame('admin', $admin->role);
@@ -170,9 +171,13 @@ class UserManagementTest extends TestCase
 
     public function test_last_active_admin_cannot_be_demoted_deactivated_or_deleted(): void
     {
-        $cashier = User::factory()->create(['role' => 'cashier', 'username' => 'other_staff']);
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'username' => 'inactive_admin',
+            'is_active' => false,
+        ]);
         $lastAdmin = User::factory()->create(['role' => 'admin', 'username' => 'last_admin', 'is_active' => true]);
-        $this->withoutMiddleware(RoleMiddleware::class)->actingAs($cashier);
+        $this->withoutMiddleware(RoleMiddleware::class)->actingAs($admin);
 
         $this->put(route('users.update', $lastAdmin), [
             'user_id' => $lastAdmin->id,
@@ -190,14 +195,14 @@ class UserManagementTest extends TestCase
 
         $this->delete(route('users.destroy', $lastAdmin))
             ->assertRedirect(route('users'))
-            ->assertSessionHas('error', 'The last active administrator cannot be deleted.');
+            ->assertSessionHas('error', 'The last active administrator cannot be deactivated.');
 
         $lastAdmin->refresh();
         $this->assertSame('admin', $lastAdmin->role);
         $this->assertTrue($lastAdmin->is_active);
     }
 
-    public function test_user_with_appointments_cannot_be_deleted(): void
+    public function test_user_with_appointments_can_be_deactivated_without_deleting_history(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $cashier = User::factory()->create(['role' => 'cashier']);
@@ -220,12 +225,14 @@ class UserManagementTest extends TestCase
 
         $this->actingAs($admin)->delete(route('users.destroy', $cashier))
             ->assertRedirect(route('users'))
-            ->assertSessionHas('error', 'This user has existing records. Deactivate the account instead.');
+            ->assertSessionHas('success', 'User deactivated successfully.');
 
+        $this->assertDatabaseHas('users', ['id' => $cashier->id, 'is_active' => false]);
         $this->assertModelExists($cashier);
+        $this->assertSame($cashier->id, Appointment::query()->firstOrFail()->user->id);
     }
 
-    public function test_user_with_transactions_cannot_be_deleted(): void
+    public function test_user_with_transactions_can_be_deactivated_without_deleting_history(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $cashier = User::factory()->create(['role' => 'cashier']);
@@ -243,8 +250,10 @@ class UserManagementTest extends TestCase
 
         $this->actingAs($admin)->delete(route('users.destroy', $cashier))
             ->assertRedirect(route('users'))
-            ->assertSessionHas('error', 'This user has existing records. Deactivate the account instead.');
+            ->assertSessionHas('success', 'User deactivated successfully.');
 
+        $this->assertDatabaseHas('users', ['id' => $cashier->id, 'is_active' => false]);
         $this->assertModelExists($cashier);
+        $this->assertSame($cashier->id, Transaction::query()->firstOrFail()->user->id);
     }
 }

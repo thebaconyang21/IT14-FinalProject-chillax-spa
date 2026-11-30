@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Addon;
+use App\Models\Service;
+use App\Models\Therapist;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -86,6 +89,29 @@ class AuthenticationTest extends TestCase
 
         $response->assertForbidden();
         $response->assertSee('Access Denied');
+    }
+
+    public function test_cashier_is_forbidden_from_admin_management_routes(): void
+    {
+        $cashier = User::factory()->create([
+            'role' => 'cashier',
+        ]);
+        $service = Service::create(['service_name' => 'Admin Service', 'duration' => 60, 'regular_price' => 350]);
+        $addon = Addon::create(['addon_name' => 'Admin Add-on', 'price' => 100]);
+        $therapist = Therapist::create(['therapist_name' => 'Admin Therapist']);
+
+        $this->actingAs($cashier)->get('/users')->assertForbidden();
+        $this->get('/services')->assertForbidden();
+        $this->get('/therapists')->assertForbidden();
+        $this->get('/reports/export')->assertForbidden();
+        $this->post('/addons')->assertForbidden();
+        $this->post('/therapist-schedules')->assertForbidden();
+        $this->patch(route('services.toggle', $service))->assertForbidden();
+        $this->patch(route('addons.toggle', $addon))->assertForbidden();
+        $this->patch(route('therapists.toggle', $therapist))->assertForbidden();
+        $this->delete(route('services.destroy', $service))->assertForbidden();
+        $this->delete(route('addons.destroy', $addon))->assertForbidden();
+        $this->delete(route('therapists.destroy', $therapist))->assertForbidden();
     }
 
     public function test_user_can_logout(): void

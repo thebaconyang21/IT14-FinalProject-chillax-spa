@@ -11,6 +11,7 @@ use App\Models\Therapist;
 use App\Models\Transaction;
 use App\Services\AppointmentScheduler;
 use App\Services\PosCalculator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -43,21 +44,29 @@ class PosController extends Controller
         }
 
         $now = Carbon::now('Asia/Manila');
-        $happyStart = (string) config('spa.happy_hour_start');
-        $happyEnd = (string) config('spa.happy_hour_end');
-        $services = Service::query()->orderBy('service_name')->get()->map(function (Service $service) use ($scheduler, $now): Service {
-            $service->current_price = $scheduler->priceFor($service, $now->format('H:i'));
+        $happyStart = (string) config('spa.happy_hour.start');
+        $happyEnd = (string) config('spa.happy_hour.end');
+        $services = Service::query()
+            ->active()
+            ->when(
+                $appointment !== null,
+                fn (Builder $query): Builder => $query->orWhereKey($appointment->service_id),
+            )
+            ->orderBy('service_name')
+            ->get()
+            ->map(function (Service $service) use ($scheduler, $now): Service {
+                $service->current_price = $scheduler->priceFor($service, $now->toDateString(), $now->format('H:i'));
 
-            return $service;
-        });
+                return $service;
+            });
 
         return view('pos', [
             'customers' => Customer::query()->orderBy('customer_name')->get(),
             'services' => $services,
-            'addons' => Addon::query()->orderBy('addon_name')->get(),
-            'therapists' => Therapist::query()->where('availability_status', 'available')->orderBy('therapist_name')->get(),
+            'addons' => Addon::query()->active()->orderBy('addon_name')->get(),
+            'therapists' => Therapist::query()->active()->where('availability_status', 'available')->orderBy('therapist_name')->get(),
             'appointment' => $appointment,
-            'happyHourActive' => $now->format('H:i') >= $happyStart && $now->format('H:i') < $happyEnd,
+            'happyHourActive' => $scheduler->isHappyHour($now->toDateString(), $now->format('H:i')),
             'happyHourStart' => Carbon::createFromFormat('H:i', $happyStart, 'Asia/Manila')->format('g:i A'),
             'happyHourEnd' => Carbon::createFromFormat('H:i', $happyEnd, 'Asia/Manila')->format('g:i A'),
         ]);
@@ -106,12 +115,18 @@ class PosController extends Controller
                 $lineData = [];
                 $total = 0.0;
                 foreach (array_values($validated['lines']) as $line) {
-                    $service = $appointment ? Service::query()->findOrFail($appointment->service_id) : Service::query()->findOrFail($line['service_id']);
+                    $service = $appointment
+                        ? Service::query()->findOrFail($appointment->service_id)
+                        : Service::query()->active()->findOrFail($line['service_id']);
                     $therapistId = $appointment ? (int) $appointment->therapist_id : (int) $line['therapist_id'];
                     if ($appointment && ((int) $line['service_id'] !== (int) $appointment->service_id || (int) $line['therapist_id'] !== $therapistId)) {
                         throw ValidationException::withMessages(['lines' => 'The service and therapist must match the appointment.']);
                     }
-                    $therapist = Therapist::query()->lockForUpdate()->findOrFail($therapistId);
+                    $therapistQuery = Therapist::query()->whereKey($therapistId);
+                    if (! $appointment) {
+                        $therapistQuery->active();
+                    }
+                    $therapist = $therapistQuery->lockForUpdate()->firstOrFail();
                     if (! $appointment) {
                         if ($therapist->availability_status === 'off_duty') {
                             throw ValidationException::withMessages(['lines' => "{$therapist->therapist_name} is off duty."]);
@@ -131,7 +146,14 @@ class PosController extends Controller
                             throw ValidationException::withMessages(['lines' => "{$therapist->therapist_name} has an overlapping appointment."]);
                         }
                     }
-                    $calculated = $calculator->calculate($service, array_map('intval', $line['addons'] ?? []), $appointment !== null, $now->format('H:i'), $appointment ? (float) $appointment->reserved_price : null);
+                    $calculated = $calculator->calculate(
+                        $service,
+                        array_map('intval', $line['addons'] ?? []),
+                        $appointment !== null,
+                        $now->toDateString(),
+                        $now->format('H:i'),
+                        $appointment ? (float) $appointment->reserved_price : null,
+                    );
                     $lineData[] = ['service' => $service, 'therapist' => $therapist, ...$calculated];
                     $total += $calculated['subtotal'];
                 }

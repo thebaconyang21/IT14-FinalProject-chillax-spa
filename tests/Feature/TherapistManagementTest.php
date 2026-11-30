@@ -152,19 +152,20 @@ class TherapistManagementTest extends TestCase
             ->assertJsonCount(10, 'completed_services');
     }
 
-    public function test_admin_can_create_update_and_delete_a_therapist_and_their_schedules(): void
+    public function test_admin_can_create_update_and_deactivate_a_therapist_without_deleting_schedules(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($admin)->post(route('therapists.store'), [
-            'therapist_name' => 'New Therapist',
-            'contact_number' => '09171234567',
+            'therapist_name' => '  New Therapist  ',
+            'contact_number' => '0917 123-4567',
             'availability_status' => 'available',
         ])->assertRedirect(route('therapists'))
             ->assertSessionHas('success', 'Therapist added successfully.');
 
         $therapist = Therapist::query()->where('therapist_name', 'New Therapist')->firstOrFail();
         $this->assertModelExists($therapist);
+        $this->assertSame('09171234567', $therapist->contact_number);
 
         $this->actingAs($admin)->put(route('therapists.update', $therapist), [
             'therapist_name' => 'Updated Therapist',
@@ -189,10 +190,11 @@ class TherapistManagementTest extends TestCase
 
         $this->actingAs($admin)->delete(route('therapists.destroy', $therapist))
             ->assertRedirect(route('therapists'))
-            ->assertSessionHas('success', 'Therapist deleted successfully.');
+            ->assertSessionHas('success', 'Therapist deactivated successfully.');
 
-        $this->assertDatabaseMissing('therapists', ['id' => $therapist->id]);
-        $this->assertDatabaseMissing('therapist_schedules', ['id' => $schedule->id]);
+        $this->assertDatabaseHas('therapists', ['id' => $therapist->id, 'is_active' => false]);
+        $this->assertModelExists($therapist);
+        $this->assertModelExists($schedule);
     }
 
     public function test_therapist_contact_number_rejects_invalid_ph_mobile_number(): void
@@ -201,7 +203,7 @@ class TherapistManagementTest extends TestCase
 
         $this->actingAs($admin)->from(route('therapists'))->post(route('therapists.store'), [
             'therapist_name' => 'Invalid Phone Therapist',
-            'contact_number' => '0917 123 4567',
+            'contact_number' => '0917123456',
             'availability_status' => 'available',
         ])->assertRedirect(route('therapists'))
             ->assertSessionHasErrors([
@@ -211,7 +213,33 @@ class TherapistManagementTest extends TestCase
         $this->assertDatabaseMissing('therapists', ['therapist_name' => 'Invalid Phone Therapist']);
     }
 
-    public function test_therapist_with_any_existing_record_cannot_be_deleted(): void
+    public function test_inactive_therapists_remain_visible_to_admin_but_are_hidden_from_booking_and_pos(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $activeTherapist = Therapist::create(['therapist_name' => 'Active Therapist']);
+        $inactiveTherapist = Therapist::create([
+            'therapist_name' => 'Inactive Therapist',
+            'is_active' => false,
+        ]);
+
+        $this->actingAs($admin)->get(route('therapists'))
+            ->assertOk()
+            ->assertSee('Active Therapist')
+            ->assertSee('Inactive Therapist')
+            ->assertSee('Inactive');
+
+        $appointments = $this->actingAs($cashier)->get(route('appointments'));
+        $appointments->assertOk();
+        $this->assertSame([$activeTherapist->id], $appointments->viewData('therapists')->modelKeys());
+
+        $pos = $this->actingAs($cashier)->get(route('pos'));
+        $pos->assertOk();
+        $this->assertSame([$activeTherapist->id], $pos->viewData('therapists')->modelKeys());
+        $this->assertModelExists($inactiveTherapist);
+    }
+
+    public function test_therapists_with_existing_records_can_be_deactivated_without_losing_history(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $customer = Customer::create(['customer_name' => 'Existing Customer']);
@@ -245,8 +273,9 @@ class TherapistManagementTest extends TestCase
         foreach ([$appointmentTherapist, $detailTherapist, $commissionTherapist] as $therapist) {
             $this->actingAs($admin)->delete(route('therapists.destroy', $therapist))
                 ->assertRedirect(route('therapists'))
-                ->assertSessionHas('error', 'This therapist has existing records. Set them to Off Duty instead.');
+                ->assertSessionHas('success', 'Therapist deactivated successfully.');
 
+            $this->assertDatabaseHas('therapists', ['id' => $therapist->id, 'is_active' => false]);
             $this->assertModelExists($therapist);
         }
     }

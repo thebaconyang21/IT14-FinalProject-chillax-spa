@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Users\StoreUserRequest;
+use App\Http\Requests\Users\UpdateUserRequest;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -10,7 +12,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class UserController extends Controller
@@ -37,35 +38,16 @@ class UserController extends Controller
         return view('users', compact('users', 'search', 'role'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreUserRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
-            'username' => ['required', 'alpha_dash', 'min:4', 'max:30', 'unique:users,username'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'role' => ['required', Rule::in(['admin', 'cashier'])],
-        ]);
-
-        User::create(Arr::only($validated, ['name', 'username', 'password', 'role']));
+        User::create($request->validated());
 
         return redirect()->route('users')->with('success', 'User created successfully.');
     }
 
-    public function update(Request $request, User $user): RedirectResponse
+    public function update(UpdateUserRequest $request, User $user): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
-            'username' => [
-                'required',
-                'alpha_dash',
-                'min:4',
-                'max:30',
-                Rule::unique('users', 'username')->ignore($user),
-            ],
-            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
-            'role' => ['required', Rule::in(['admin', 'cashier'])],
-        ]);
-
+        $validated = $request->validated();
         $attributes = Arr::only($validated, ['name', 'username', 'role']);
 
         if ($request->filled('password')) {
@@ -125,20 +107,16 @@ class UserController extends Controller
             $currentUser = User::query()->lockForUpdate()->findOrFail($user->getKey());
 
             if ((int) Auth::id() === (int) $currentUser->getKey()) {
-                return ['type' => 'error', 'message' => 'You cannot delete your own account.'];
+                return ['type' => 'error', 'message' => 'You cannot deactivate your own account.'];
             }
 
             if ($currentUser->is_active && $currentUser->role === 'admin' && $activeAdmins->count() <= 1) {
-                return ['type' => 'error', 'message' => 'The last active administrator cannot be deleted.'];
+                return ['type' => 'error', 'message' => 'The last active administrator cannot be deactivated.'];
             }
 
-            if ($currentUser->appointments()->exists() || $currentUser->transactions()->exists()) {
-                return ['type' => 'error', 'message' => 'This user has existing records. Deactivate the account instead.'];
-            }
+            $currentUser->update(['is_active' => false]);
 
-            $currentUser->delete();
-
-            return ['type' => 'success', 'message' => 'User deleted successfully.'];
+            return ['type' => 'success', 'message' => 'User deactivated successfully.'];
         });
 
         return redirect()->route('users')->with($result['type'], $result['message']);

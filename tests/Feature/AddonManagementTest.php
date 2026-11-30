@@ -17,7 +17,7 @@ class AddonManagementTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_can_create_update_and_delete_an_addon(): void
+    public function test_admin_can_create_update_and_deactivate_an_addon(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
 
@@ -44,9 +44,16 @@ class AddonManagementTest extends TestCase
 
         $this->actingAs($admin)->delete(route('addons.destroy', $addon))
             ->assertRedirect(route('services'))
-            ->assertSessionHas('success', 'Add-on deleted successfully.');
+            ->assertSessionHas('success', 'Add-on deactivated successfully.');
 
-        $this->assertDatabaseMissing('addons', ['id' => $addon->id]);
+        $this->assertDatabaseHas('addons', ['id' => $addon->id, 'is_active' => false]);
+        $this->assertModelExists($addon);
+
+        $this->actingAs($admin)->patch(route('addons.toggle', $addon))
+            ->assertRedirect(route('services'))
+            ->assertSessionHas('success', 'Add-on activated successfully.');
+
+        $this->assertDatabaseHas('addons', ['id' => $addon->id, 'is_active' => true]);
     }
 
     public function test_addon_requires_a_name_and_nonnegative_price(): void
@@ -64,7 +71,7 @@ class AddonManagementTest extends TestCase
         $this->assertDatabaseCount('addons', 0);
     }
 
-    public function test_addon_cannot_be_deleted_when_used_by_a_detail_addon(): void
+    public function test_addon_with_transaction_history_can_be_deactivated_without_deleting_history(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $addon = Addon::create(['addon_name' => 'Referenced Add-on', 'price' => 150]);
@@ -102,8 +109,25 @@ class AddonManagementTest extends TestCase
 
         $this->actingAs($admin)->delete(route('addons.destroy', $addon))
             ->assertRedirect(route('services'))
-            ->assertSessionHas('error', 'This add-on is already used in records and cannot be deleted.');
+            ->assertSessionHas('success', 'Add-on deactivated successfully.');
 
-        $this->assertModelExists($addon);
+        $this->assertDatabaseHas('addons', ['id' => $addon->id, 'is_active' => false]);
+        $this->assertSame($addon->id, $transactionDetail->detailAddons()->firstOrFail()->addon->id);
+    }
+
+    public function test_inactive_addons_are_not_available_in_point_of_sale(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $activeAddon = Addon::create(['addon_name' => 'Active Add-on', 'price' => 100]);
+        $inactiveAddon = Addon::create(['addon_name' => 'Inactive Add-on', 'price' => 150, 'is_active' => false]);
+
+        $managementResponse = $this->actingAs($admin)->get(route('services'));
+        $managementResponse->assertOk()
+            ->assertSee('Inactive Add-on');
+
+        $response = $this->actingAs($admin)->get(route('pos'));
+        $response->assertOk();
+        $this->assertSame([$activeAddon->id], $response->viewData('addons')->modelKeys());
+        $this->assertModelExists($inactiveAddon);
     }
 }

@@ -2,45 +2,40 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Addons\StoreAddonRequest;
+use App\Http\Requests\Addons\UpdateAddonRequest;
 use App\Models\Addon;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 
 class AddonController extends Controller
 {
-    public function store(Request $request): RedirectResponse
+    public function store(StoreAddonRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'addon_name' => ['required', 'string', 'max:100'],
-            'price' => ['required', 'numeric', 'min:0'],
-        ]);
-
-        Addon::create($validated);
+        Addon::create($request->validated());
 
         return redirect()->route('services')->with('success', 'Add-on added successfully.');
     }
 
-    public function update(Request $request, Addon $addon): RedirectResponse
+    public function update(UpdateAddonRequest $request, Addon $addon): RedirectResponse
     {
-        $validated = $request->validate([
-            'addon_name' => ['required', 'string', 'max:100'],
-            'price' => ['required', 'numeric', 'min:0'],
-        ]);
-
-        $addon->update($validated);
+        $addon->update($request->validated());
 
         return redirect()->route('services')->with('success', 'Add-on updated successfully.');
     }
 
+    public function toggle(Addon $addon): RedirectResponse
+    {
+        $isActive = ! $addon->is_active;
+        $addon->update(['is_active' => $isActive]);
+
+        return redirect()->route('services')
+            ->with('success', $isActive ? 'Add-on activated successfully.' : 'Add-on deactivated successfully.');
+    }
+
     public function destroy(Addon $addon): RedirectResponse
     {
-        if ($addon->detailAddons()->exists()) {
-            return redirect()->route('services')
-                ->with('error', 'This add-on is already used in records and cannot be deleted.');
-        }
+        $addon->update(['is_active' => false]);
 
-        $addon->delete();
-
-        return redirect()->route('services')->with('success', 'Add-on deleted successfully.');
+        return redirect()->route('services')->with('success', 'Add-on deactivated successfully.');
     }
 }

@@ -50,6 +50,7 @@ Route::middleware(['auth', 'role:admin'])->group(function (): void {
     Route::post('/therapists', [TherapistController::class, 'store'])->name('therapists.store');
     Route::get('/therapists/{therapist}', [TherapistController::class, 'show'])->name('therapists.show');
     Route::put('/therapists/{therapist}', [TherapistController::class, 'update'])->name('therapists.update');
+    Route::patch('/therapists/{therapist}/toggle', [TherapistController::class, 'toggle'])->name('therapists.toggle');
     Route::delete('/therapists/{therapist}', [TherapistController::class, 'destroy'])->name('therapists.destroy');
     Route::post('/therapist-schedules', [TherapistScheduleController::class, 'store'])->name('therapist-schedules.store');
     Route::put('/therapist-schedules/{schedule}', [TherapistScheduleController::class, 'update'])->name('therapist-schedules.update');
@@ -57,9 +58,11 @@ Route::middleware(['auth', 'role:admin'])->group(function (): void {
     Route::get('/services', [ServiceController::class, 'index'])->name('services');
     Route::post('/services', [ServiceController::class, 'store'])->name('services.store');
     Route::put('/services/{service}', [ServiceController::class, 'update'])->name('services.update');
+    Route::patch('/services/{service}/toggle', [ServiceController::class, 'toggle'])->name('services.toggle');
     Route::delete('/services/{service}', [ServiceController::class, 'destroy'])->name('services.destroy');
     Route::post('/addons', [AddonController::class, 'store'])->name('addons.store');
     Route::put('/addons/{addon}', [AddonController::class, 'update'])->name('addons.update');
+    Route::patch('/addons/{addon}/toggle', [AddonController::class, 'toggle'])->name('addons.toggle');
     Route::delete('/addons/{addon}', [AddonController::class, 'destroy'])->name('addons.destroy');
     Route::get('/users', [UserController::class, 'index'])->name('users');
     Route::post('/users', [UserController::class, 'store'])->name('users.store');

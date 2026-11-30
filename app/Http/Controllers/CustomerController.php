@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Customers\StoreCustomerRequest;
+use App\Http\Requests\Customers\UpdateCustomerRequest;
 use App\Models\Appointment;
 use App\Models\Customer;
 use App\Models\Transaction;
@@ -11,7 +13,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class CustomerController extends Controller
@@ -38,40 +39,16 @@ class CustomerController extends Controller
         return view('customers', compact('customers', 'search'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreCustomerRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'customer_name' => ['required', 'string', 'max:100'],
-            'contact_number' => [
-                'nullable',
-                'string',
-                Rule::regex('/^(09|\+639)\d{9}$/'),
-                Rule::unique('customers', 'contact_number'),
-            ],
-        ], [
-            'contact_number.regex' => 'Enter a valid PH mobile number, e.g. 09171234567.',
-        ]);
-
-        Customer::create($validated);
+        Customer::create($request->validated());
 
         return redirect()->route('customers')->with('success', 'Customer added successfully.');
     }
 
-    public function update(Request $request, Customer $customer): RedirectResponse
+    public function update(UpdateCustomerRequest $request, Customer $customer): RedirectResponse
     {
-        $validated = $request->validate([
-            'customer_name' => ['required', 'string', 'max:100'],
-            'contact_number' => [
-                'nullable',
-                'string',
-                Rule::regex('/^(09|\+639)\d{9}$/'),
-                Rule::unique('customers', 'contact_number')->ignore($customer),
-            ],
-        ], [
-            'contact_number.regex' => 'Enter a valid PH mobile number, e.g. 09171234567.',
-        ]);
-
-        $customer->update($validated);
+        $customer->update($request->validated());
 
         return redirect()->route('customers')->with('success', 'Customer updated successfully.');
     }
@@ -129,13 +106,8 @@ class CustomerController extends Controller
 
     public function destroy(Customer $customer): RedirectResponse
     {
-        if ($customer->appointments()->exists() || $customer->transactions()->exists()) {
-            return redirect()->route('customers')
-                ->with('error', 'This customer has existing records and cannot be deleted.');
-        }
-
         $customer->delete();
 
-        return redirect()->route('customers')->with('success', 'Customer deleted successfully.');
+        return redirect()->route('customers')->with('success', 'Customer archived successfully.');
     }
 }

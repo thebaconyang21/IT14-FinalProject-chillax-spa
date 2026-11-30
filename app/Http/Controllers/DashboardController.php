@@ -32,7 +32,7 @@ class DashboardController extends Controller
             ->count();
 
         $therapistCount = Therapist::query()->count();
-        $availableTherapistCount = Therapist::query()->where('availability_status', 'available')->count();
+        $availableTherapistCount = Therapist::query()->active()->where('availability_status', 'available')->count();
         $adminExtras = null;
         if ($request->user()->isAdmin()) {
             $adminExtras = [

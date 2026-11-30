@@ -99,7 +99,7 @@
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
                 </span>
             </div>
-            <p class="mt-1 text-xs text-ink/50">{{ number_format((float) config('spa.therapist_share') * 100, 0) }}% therapist portion of the 60/40 sharing arrangement</p>
+            <p class="mt-1 text-xs text-ink/50">{{ number_format((float) config('spa.commission_split.therapist') * 100, 0) }}% therapist / {{ number_format((float) config('spa.commission_split.spa') * 100, 0) }}% spa commission split</p>
         </article>
     </section>
 
@@ -132,6 +132,7 @@
                             data-therapist-name="{{ $therapist->therapist_name }}"
                             data-phone="{{ $therapist->contact_number }}"
                             data-availability="{{ $therapist->availability_status }}"
+                            data-active="{{ $therapist->is_active ? 'true' : 'false' }}"
                             data-completed-services="{{ $therapist->completed_services }}"
                             data-total-sales="{{ $therapist->total_sales ?? 0 }}"
                             data-commission="{{ $therapist->commission ?? 0 }}"
@@ -143,6 +144,9 @@
                                 <span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium {{ $availabilityStyles[$therapist->availability_status] }}">
                                     {{ $availabilityLabels[$therapist->availability_status] }}
                                 </span>
+                                <span class="mt-1 inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium {{ $therapist->is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-600' }}">
+                                    {{ $therapist->is_active ? 'Active' : 'Inactive' }}
+                                </span>
                             </td>
                             <td class="px-4 py-4 text-right text-ink/75">{{ $therapist->completed_services }}</td>
                             <td class="whitespace-nowrap px-4 py-4 text-right font-medium text-ink">₱{{ number_format((float) $therapist->total_sales, 2) }}</td>
@@ -151,10 +155,10 @@
                                 <div class="flex justify-end gap-2">
                                     <button type="button" data-therapist-action="view" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-maroon transition hover:border-gold hover:bg-gold/10">View</button>
                                     <button type="button" data-therapist-action="edit" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-ink transition hover:border-gold hover:bg-gold/10">Edit</button>
-                                    <form method="POST" action="{{ route('therapists.destroy', $therapist) }}" data-confirm-delete data-confirm-message="Delete this therapist?">
+                                    <form method="POST" action="{{ route('therapists.toggle', $therapist) }}">
                                         @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-700 transition hover:bg-red-50">Delete</button>
+                                        @method('PATCH')
+                                        <button type="submit" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-maroon transition hover:border-gold hover:bg-gold/10">{{ $therapist->is_active ? 'Deactivate' : 'Activate' }}</button>
                                     </form>
                                 </div>
                             </td>
@@ -421,7 +425,7 @@
                 deleteForm.method = 'POST';
                 deleteForm.action = scheduleDeleteUrl.replace('__SCHEDULE__', encodeURIComponent(schedule.id));
                 deleteForm.dataset.confirmDelete = '';
-                deleteForm.dataset.confirmMessage = 'Delete this schedule?';
+                deleteForm.dataset.confirmMessage = 'Archive this schedule?';
                 const token = document.createElement('input');
                 token.type = 'hidden';
                 token.name = '_token';
@@ -433,7 +437,7 @@
                 const deleteButton = document.createElement('button');
                 deleteButton.type = 'submit';
                 deleteButton.className = 'rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50';
-                deleteButton.textContent = 'Delete';
+                deleteButton.textContent = 'Archive';
                 deleteForm.append(token, method, deleteButton);
                 actions.append(edit, deleteForm);
                 content.append(date, time, actions);

@@ -40,7 +40,7 @@
 
     <div class="mb-5 flex items-center gap-3 rounded-xl border border-gold/35 bg-gold/10 px-4 py-3.5 text-sm text-maroon">
         <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-        <p><span class="font-semibold">Happy Hour:</span> 11:00 AM - 4:00 PM</p>
+        <p><span class="font-semibold">Happy Hour (weekdays):</span> {{ \Illuminate\Support\Carbon::createFromFormat('H:i', config('spa.happy_hour.start'))->format('g:i A') }} - {{ \Illuminate\Support\Carbon::createFromFormat('H:i', config('spa.happy_hour.end'))->format('g:i A') }}</p>
     </div>
 
     <section class="mb-7 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm" aria-labelledby="services-heading">
@@ -76,8 +76,12 @@
                             data-duration="{{ $service->duration }}"
                             data-happy-price="{{ $service->happy_hour_price ?? '' }}"
                             data-regular-price="{{ $service->regular_price ?? '' }}"
+                            data-active="{{ $service->is_active ? 'true' : 'false' }}"
                             class="transition hover:bg-cream/45">
-                            <td class="px-5 py-4 font-medium text-ink">{{ $service->service_name }}</td>
+                            <td class="px-5 py-4 font-medium text-ink">
+                                <span class="block">{{ $service->service_name }}</span>
+                                <span class="mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold {{ $service->is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-600' }}">{{ $service->is_active ? 'Active' : 'Inactive' }}</span>
+                            </td>
                             <td class="whitespace-nowrap px-5 py-4 text-ink/75">{{ $durationLabel }}</td>
                             <td class="whitespace-nowrap px-5 py-4 font-medium text-maroon">
                                 {{ $service->happy_hour_price === null ? '-' : '₱'.number_format((float) $service->happy_hour_price, 2) }}
@@ -88,10 +92,10 @@
                             <td class="px-5 py-4">
                                 <div class="flex justify-end gap-2">
                                     <button type="button" data-service-action="edit" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-maroon transition hover:border-gold hover:bg-gold/10">Edit</button>
-                                    <form method="POST" action="{{ route('services.destroy', $service) }}" data-confirm-delete data-record-name="{{ $service->service_name }}">
+                                    <form method="POST" action="{{ route('services.toggle', $service) }}">
                                         @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-700 transition hover:bg-red-50">Delete</button>
+                                        @method('PATCH')
+                                        <button type="submit" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-maroon transition hover:border-gold hover:bg-gold/10">{{ $service->is_active ? 'Deactivate' : 'Activate' }}</button>
                                     </form>
                                 </div>
                             </td>
@@ -128,16 +132,19 @@
                 </thead>
                 <tbody id="addons-table-body" class="divide-y divide-maroon/5">
                     @forelse ($addons as $addon)
-                        <tr data-addon-row data-addon-id="{{ $addon->id }}" data-addon-name="{{ $addon->addon_name }}" data-addon-price="{{ $addon->price }}" class="transition hover:bg-cream/45">
-                            <td class="px-5 py-4 font-medium text-ink">{{ $addon->addon_name }}</td>
+                        <tr data-addon-row data-addon-id="{{ $addon->id }}" data-addon-name="{{ $addon->addon_name }}" data-addon-price="{{ $addon->price }}" data-active="{{ $addon->is_active ? 'true' : 'false' }}" class="transition hover:bg-cream/45">
+                            <td class="px-5 py-4 font-medium text-ink">
+                                <span class="block">{{ $addon->addon_name }}</span>
+                                <span class="mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold {{ $addon->is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-600' }}">{{ $addon->is_active ? 'Active' : 'Inactive' }}</span>
+                            </td>
                             <td class="whitespace-nowrap px-5 py-4 text-right font-medium text-maroon">₱{{ number_format((float) $addon->price, 2) }}</td>
                             <td class="px-5 py-4">
                                 <div class="flex justify-end gap-2">
                                     <button type="button" data-addon-action="edit" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-maroon transition hover:border-gold hover:bg-gold/10">Edit</button>
-                                    <form method="POST" action="{{ route('addons.destroy', $addon) }}" data-confirm-delete data-record-name="{{ $addon->addon_name }}">
+                                    <form method="POST" action="{{ route('addons.toggle', $addon) }}">
                                         @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-700 transition hover:bg-red-50">Delete</button>
+                                        @method('PATCH')
+                                        <button type="submit" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-maroon transition hover:border-gold hover:bg-gold/10">{{ $addon->is_active ? 'Deactivate' : 'Activate' }}</button>
                                     </form>
                                 </div>
                             </td>

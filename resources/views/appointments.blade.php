@@ -376,8 +376,9 @@
                     </label>
                     <label>
                         <span class="mb-1.5 block text-sm font-medium text-ink">Appointment Time</span>
-                        <input id="appointment-form-time" name="appointment_time" type="time" value="{{ old('appointment_time') }}" required class="h-11 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink outline-none focus:border-gold focus:ring-2 focus:ring-gold/25">
+                        <input id="appointment-form-time" name="appointment_time" type="time" min="{{ config('spa.operating_hours.start') }}" max="{{ config('spa.operating_hours.end') }}" value="{{ old('appointment_time') }}" required class="h-11 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink outline-none focus:border-gold focus:ring-2 focus:ring-gold/25">
                         @error('appointment_time')<span class="mt-1 block text-xs text-red-700">{{ $message }}</span>@enderror
+                        <span class="mt-1 block text-xs text-ink/55">Spa hours: {{ \Illuminate\Support\Carbon::createFromFormat('H:i', config('spa.operating_hours.start'))->format('g:i A') }}–{{ \Illuminate\Support\Carbon::createFromFormat('H:i', config('spa.operating_hours.end'))->format('g:i A') }}</span>
                     </label>
                 </div>
 
@@ -473,8 +474,9 @@
         const appointmentModal = document.getElementById('appointment-modal');
         const appointmentForm = document.getElementById('appointment-form');
         const therapistSelect = document.getElementById('appointment-therapist');
-        const happyHourStart = @json(config('spa.happy_hour_start'));
-        const happyHourEnd = @json(config('spa.happy_hour_end'));
+        const happyHourStart = @json(config('spa.happy_hour.start'));
+        const happyHourEnd = @json(config('spa.happy_hour.end'));
+        const happyHourWeekdays = @json(config('spa.happy_hour.weekdays'));
         const availabilityUrl = @json(route('appointments.available-therapists'));
         const appointmentStoreUrl = @json(route('appointments.store'));
         const appointmentUpdateUrl = @json(route('appointments.update', ['appointment' => '__APPOINTMENT__']));
@@ -548,16 +550,20 @@
 
         function updatePricePreview() {
             const serviceOption = document.getElementById('appointment-service').selectedOptions[0];
+            const date = document.getElementById('appointment-form-date').value;
             const time = document.getElementById('appointment-form-time').value;
             const priceElement = document.getElementById('appointment-price');
 
-            if (!serviceOption?.value || !time) {
+            if (!serviceOption?.value || !date || !time) {
                 priceElement.classList.add('hidden');
 
                 return;
             }
 
-            const isHappyHour = time >= happyHourStart && time < happyHourEnd;
+            const weekday = new Date(`${date}T12:00:00`).getDay();
+            const isHappyHour = happyHourWeekdays.includes(weekday)
+                && time >= happyHourStart
+                && time < happyHourEnd;
             const price = isHappyHour ? serviceOption.dataset.happyHourPrice : serviceOption.dataset.regularPrice;
             priceElement.classList.remove('hidden');
 
@@ -769,7 +775,10 @@
             updatePricePreview();
             refreshAvailableTherapists('');
         });
-        document.getElementById('appointment-form-date').addEventListener('change', () => refreshAvailableTherapists(''));
+        document.getElementById('appointment-form-date').addEventListener('change', () => {
+            updatePricePreview();
+            refreshAvailableTherapists('');
+        });
         document.getElementById('appointment-form-time').addEventListener('change', () => {
             updatePricePreview();
             refreshAvailableTherapists('');

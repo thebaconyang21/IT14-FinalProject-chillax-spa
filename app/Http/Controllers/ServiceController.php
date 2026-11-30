@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Services\StoreServiceRequest;
+use App\Http\Requests\Services\UpdateServiceRequest;
 use App\Models\Addon;
 use App\Models\Service;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class ServiceController extends Controller
@@ -18,43 +19,33 @@ class ServiceController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreServiceRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'service_name' => ['required', 'string', 'max:100'],
-            'duration' => ['required', 'integer', 'min:1'],
-            'happy_hour_price' => ['nullable', 'numeric', 'min:0', 'required_without:regular_price'],
-            'regular_price' => ['nullable', 'numeric', 'min:0', 'required_without:happy_hour_price'],
-        ]);
-
-        Service::create($validated);
+        Service::create($request->validated());
 
         return redirect()->route('services')->with('success', 'Service added successfully.');
     }
 
-    public function update(Request $request, Service $service): RedirectResponse
+    public function update(UpdateServiceRequest $request, Service $service): RedirectResponse
     {
-        $validated = $request->validate([
-            'service_name' => ['required', 'string', 'max:100'],
-            'duration' => ['required', 'integer', 'min:1'],
-            'happy_hour_price' => ['nullable', 'numeric', 'min:0', 'required_without:regular_price'],
-            'regular_price' => ['nullable', 'numeric', 'min:0', 'required_without:happy_hour_price'],
-        ]);
-
-        $service->update($validated);
+        $service->update($request->validated());
 
         return redirect()->route('services')->with('success', 'Service updated successfully.');
     }
 
+    public function toggle(Service $service): RedirectResponse
+    {
+        $isActive = ! $service->is_active;
+        $service->update(['is_active' => $isActive]);
+
+        return redirect()->route('services')
+            ->with('success', $isActive ? 'Service activated successfully.' : 'Service deactivated successfully.');
+    }
+
     public function destroy(Service $service): RedirectResponse
     {
-        if ($service->appointments()->exists() || $service->transactionDetails()->exists()) {
-            return redirect()->route('services')
-                ->with('error', 'This service is already used in records and cannot be deleted.');
-        }
+        $service->update(['is_active' => false]);
 
-        $service->delete();
-
-        return redirect()->route('services')->with('success', 'Service deleted successfully.');
+        return redirect()->route('services')->with('success', 'Service deactivated successfully.');
     }
 }
