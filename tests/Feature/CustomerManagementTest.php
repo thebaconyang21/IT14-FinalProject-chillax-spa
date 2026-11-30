@@ -44,6 +44,58 @@ class CustomerManagementTest extends TestCase
             ->assertDontSee('Searchable Customer 02');
     }
 
+    public function test_customer_search_returns_at_most_five_name_or_contact_matches(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $expected = [];
+
+        for ($index = 1; $index <= 7; $index++) {
+            $customer = Customer::create([
+                'customer_name' => 'Searchable Customer '.$index,
+                'contact_number' => '0917'.str_pad((string) $index, 7, '0', STR_PAD_LEFT),
+            ]);
+
+            if ($index <= 5) {
+                $expected[] = [
+                    'id' => $customer->id,
+                    'name' => $customer->customer_name,
+                    'contact' => $customer->contact_number,
+                ];
+            }
+        }
+
+        $this->actingAs($cashier)->getJson(route('customers.search', ['q' => 'Searchable']))
+            ->assertOk()
+            ->assertExactJson($expected);
+
+        $this->actingAs($cashier)->getJson(route('customers.search', ['q' => '09170000007']))
+            ->assertOk()
+            ->assertExactJson([[
+                'id' => Customer::query()->where('contact_number', '09170000007')->value('id'),
+                'name' => 'Searchable Customer 7',
+                'contact' => '09170000007',
+            ]]);
+    }
+
+    public function test_customer_store_returns_json_for_json_requests(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+
+        $response = $this->actingAs($cashier)->postJson(route('customers.store'), [
+            'customer_name' => 'JSON Customer',
+            'contact_number' => '09171234567',
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('name', 'JSON Customer')
+            ->assertJsonPath('contact', '09171234567');
+
+        $this->assertDatabaseHas('customers', [
+            'customer_name' => 'JSON Customer',
+            'contact_number' => '09171234567',
+        ]);
+    }
+
     public function test_index_counts_only_paid_transactions_and_uses_the_latest_paid_date(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);

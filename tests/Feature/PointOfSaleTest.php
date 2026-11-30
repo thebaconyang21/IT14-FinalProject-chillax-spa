@@ -23,13 +23,15 @@ class PointOfSaleTest extends TestCase
     public function test_pos_route_renders_service_picker_and_payment_summary(): void
     {
         $this->seed(DemoSeeder::class);
+        $customer = Customer::query()->where('customer_name', 'Maria Santos')->firstOrFail();
 
         $response = $this->actingAs(User::query()->where('username', 'cashier')->firstOrFail())->get('/pos');
 
         $response->assertOk()
             ->assertViewIs('pos')
             ->assertSee('Point of Sale')
-            ->assertSee('Maria Santos')
+            ->assertSee($customer->customer_name)
+            ->assertSee($customer->contact_number)
             ->assertSee('Swedish Massage')
             ->assertSee('Ventosa')
             ->assertSee('Happy Hour (weekdays): 10:00 AM - 3:00 PM')

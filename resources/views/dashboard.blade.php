@@ -11,7 +11,7 @@
             <p class="mt-2 text-sm text-ink/65">{{ $todayLabel }} <span class="px-1 text-gold">·</span> Here&apos;s today&apos;s overview at Chillax Spa.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-            <a href="{{ route('appointments', ['new' => 1]) }}" class="dashboard-gold-action inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-maroon shadow-sm transition focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2">
+            <a href="{{ route('appointments', ['new' => 1]) }}" aria-label="Client Reception - New Appointment" class="dashboard-gold-action inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-maroon shadow-sm transition focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                 New Appointment
             </a>

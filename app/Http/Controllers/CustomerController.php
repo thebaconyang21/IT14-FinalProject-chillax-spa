@@ -7,6 +7,7 @@ use App\Http\Requests\Customers\UpdateCustomerRequest;
 use App\Models\Appointment;
 use App\Models\Customer;
 use App\Models\Transaction;
+use App\Services\CustomerImporter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
@@ -14,10 +15,22 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
+use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CustomerController extends Controller
 {
     public function index(Request $request): View
+    {
+        return $this->customerManagementPage($request, false);
+    }
+
+    public function importForm(Request $request): View
+    {
+        return $this->customerManagementPage($request, true);
+    }
+
+    private function customerManagementPage(Request $request, bool $openImportModal): View
     {
         $search = $request->query('search');
         $search = is_string($search) ? trim($search) : '';
@@ -36,12 +49,55 @@ class CustomerController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        return view('customers', compact('customers', 'search'));
+        $importResult = session('import_result');
+
+        return view('customers', compact('customers', 'search', 'importResult', 'openImportModal'));
     }
 
-    public function store(StoreCustomerRequest $request): RedirectResponse
+    public function import(Request $request, CustomerImporter $importer): RedirectResponse
     {
-        Customer::create($request->validated());
+        $validated = $request->validate([
+            'file' => ['required', 'file', 'mimes:csv,txt', 'extensions:csv,txt', 'max:2048'],
+        ], [
+            'file.required' => 'Choose a CSV or TXT file to import.',
+            'file.file' => 'The customer import must be a valid file.',
+            'file.mimes' => 'The customer import must be a CSV or TXT file.',
+            'file.extensions' => 'The customer import must use a .csv or .txt file extension.',
+            'file.max' => 'The customer import file must not exceed 2 MB.',
+        ]);
+
+        try {
+            $result = $importer->import($validated['file']);
+        } catch (InvalidArgumentException $exception) {
+            return redirect()->route('customers')->with('error', $exception->getMessage());
+        }
+
+        return redirect()->route('customers')->with('import_result', $result);
+    }
+
+    public function template(): StreamedResponse
+    {
+        return response()->streamDownload(function (): void {
+            $output = fopen('php://output', 'w');
+            fputcsv($output, ['customer_name', 'contact_number'], ',', '"', '');
+            fputcsv($output, ['Maria Santos', '09171234567'], ',', '"', '');
+            fputcsv($output, ['Juan Dela Cruz', '09181234567'], ',', '"', '');
+            fputcsv($output, ['Ana Reyes', '+639191234567'], ',', '"', '');
+            fclose($output);
+        }, 'customers-template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function store(StoreCustomerRequest $request): RedirectResponse|JsonResponse
+    {
+        $customer = Customer::create($request->validated());
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'id' => $customer->id,
+                'name' => $customer->customer_name,
+                'contact' => $customer->contact_number,
+            ], 201);
+        }
 
         return redirect()->route('customers')->with('success', 'Customer added successfully.');
     }
@@ -51,6 +107,34 @@ class CustomerController extends Controller
         $customer->update($request->validated());
 
         return redirect()->route('customers')->with('success', 'Customer updated successfully.');
+    }
+
+    public function search(Request $request): JsonResponse
+    {
+        $search = $request->query('q');
+        $search = is_string($search) ? trim($search) : '';
+
+        if ($search === '') {
+            return response()->json([]);
+        }
+
+        $customers = Customer::query()
+            ->where(function (Builder $query) use ($search): void {
+                $query->where('customer_name', 'like', '%'.$search.'%')
+                    ->orWhere('contact_number', 'like', '%'.$search.'%');
+            })
+            ->orderBy('customer_name')
+            ->orderBy('id')
+            ->limit(5)
+            ->get(['id', 'customer_name', 'contact_number'])
+            ->map(fn (Customer $customer): array => [
+                'id' => $customer->id,
+                'name' => $customer->customer_name,
+                'contact' => $customer->contact_number,
+            ])
+            ->values();
+
+        return response()->json($customers);
     }
 
     public function show(Customer $customer): JsonResponse

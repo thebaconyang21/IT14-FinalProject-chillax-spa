@@ -154,8 +154,8 @@
                             <td class="px-4 py-4">
                                 <div class="flex justify-end gap-2">
                                     <button type="button" data-therapist-action="view" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-maroon transition hover:border-gold hover:bg-gold/10">View</button>
-                                    <button type="button" data-therapist-action="edit" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-ink transition hover:border-gold hover:bg-gold/10">Edit</button>
-                                    <form method="POST" action="{{ route('therapists.toggle', $therapist) }}">
+                                    <button type="button" data-therapist-action="edit" data-confirm-edit data-record-name="{{ $therapist->therapist_name }}" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-ink transition hover:border-gold hover:bg-gold/10">Edit</button>
+                                    <form method="POST" action="{{ route('therapists.toggle', $therapist) }}" @if ($therapist->is_active) data-confirm-delete data-confirm-message="Archive this therapist?" @endif>
                                         @csrf
                                         @method('PATCH')
                                         <button type="submit" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-maroon transition hover:border-gold hover:bg-gold/10">{{ $therapist->is_active ? 'Deactivate' : 'Activate' }}</button>
@@ -418,6 +418,8 @@
                 const edit = document.createElement('button');
                 edit.type = 'button';
                 edit.dataset.editSchedule = '';
+                edit.dataset.confirmEdit = '';
+                edit.dataset.recordName = schedule.date;
                 edit.dataset.schedule = JSON.stringify(schedule);
                 edit.className = 'rounded-lg border border-maroon/15 px-3 py-1.5 text-xs font-medium text-ink hover:border-gold hover:bg-gold/10';
                 edit.textContent = 'Edit';
@@ -588,14 +590,6 @@
 
             if (editButton) {
                 openScheduleEditor(JSON.parse(editButton.dataset.schedule));
-            }
-        });
-
-        document.addEventListener('submit', (event) => {
-            const form = event.target.closest('form[data-confirm-delete]');
-
-            if (form && !window.confirm(form.dataset.confirmMessage)) {
-                event.preventDefault();
             }
         });
 

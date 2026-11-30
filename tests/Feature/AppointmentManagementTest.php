@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Addon;
 use App\Models\Appointment;
 use App\Models\Customer;
 use App\Models\Service;
@@ -40,17 +41,16 @@ class AppointmentManagementTest extends TestCase
 
         $response->assertOk()
             ->assertViewIs('appointments')
-            ->assertSee("Today's Appointments")
+            ->assertSee('Client Reception')
             ->assertSee('Maria Santos')
-            ->assertSee('id="appointment-customer-search"', false)
-            ->assertSee('Search existing customers by name or phone')
-            ->assertSee('id="new-customer-name"', false)
+            ->assertSee('id="customer-search"', false)
+            ->assertSee('placeholder="Search customer..."', false)
+            ->assertSee('id="open-customer-modal"', false)
             ->assertSee('Nov 27, 2026')
             ->assertSee('In 30 mins')
             ->assertDontSee('Ana Reyes')
-            ->assertSee('date=2026-11-27', false)
-            ->assertSee('status=upcoming', false)
-            ->assertSee('search=Maria', false);
+            ->assertSee('name="date" value="2026-11-27"', false)
+            ->assertSee('value="Maria"', false);
 
         $this->assertSame(
             [$pending->id, $confirmed->id],
@@ -71,12 +71,12 @@ class AppointmentManagementTest extends TestCase
 
         $this->actingAs($cashier)->get(route('appointments'))
             ->assertOk()
-            ->assertSee("Today's Appointments");
+            ->assertSee('Client Reception');
 
         $this->actingAs($cashier)->get(route('appointments', ['date' => '2026-11-25']))
             ->assertOk()
-            ->assertSee('Appointments (Nov 25, 2026)')
-            ->assertSee('No appointments for this date.');
+            ->assertSee('Appointments')
+            ->assertSee('No appointments found.');
     }
 
     public function test_appointment_details_report_customer_history_and_calculated_end_time(): void
@@ -602,6 +602,174 @@ class AppointmentManagementTest extends TestCase
             'appointment_time' => '11:00',
         ]))->assertOk()
             ->assertExactJson([['id' => $therapist->id, 'name' => $therapist->therapist_name]]);
+    }
+
+    public function test_advance_appointments_default_to_advance_and_store_unique_addons(): void
+    {
+        $this->travelTo('2026-11-27 09:00:00');
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Advance Customer']);
+        $service = $this->createService();
+        $therapist = $this->createTherapist();
+        $this->createSchedule($therapist, '2026-11-28');
+        $addon = Addon::create(['addon_name' => 'Ventosa', 'price' => 100]);
+
+        $this->actingAs($cashier)->from(route('appointments'))->post(route('appointments.store'), [
+            'customer_id' => $customer->id,
+            'service_id' => $service->id,
+            'therapist_id' => $therapist->id,
+            'appointment_date' => '2026-11-28',
+            'appointment_time' => '11:00',
+            'addon_ids' => [999],
+        ])->assertRedirect(route('appointments'))
+            ->assertSessionHasErrors('addon_ids.0');
+
+        $this->actingAs($cashier)->post(route('appointments.store'), [
+            'customer_id' => $customer->id,
+            'service_id' => $service->id,
+            'therapist_id' => $therapist->id,
+            'appointment_date' => '2026-11-28',
+            'appointment_time' => '11:00',
+            'addon_ids' => [$addon->id, $addon->id],
+        ])->assertRedirect(route('appointments', ['date' => '2026-11-28']));
+
+        $appointment = Appointment::query()->firstOrFail();
+        $this->assertSame('advance', $appointment->appointment_type);
+        $this->assertSame('pending', $appointment->appointment_status);
+        $this->assertSame([$addon->id], $appointment->addons()->pluck('addons.id')->all());
+        $this->assertDatabaseCount('appointment_addons', 1);
+    }
+
+    public function test_walk_in_uses_manila_now_saves_addons_and_starts_the_appointment(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-27 12:15:30', 'Asia/Manila'));
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Walk-in Customer']);
+        $service = $this->createService();
+        $therapist = $this->createTherapist();
+        $this->createSchedule($therapist, '2026-11-27');
+        $addon = Addon::create(['addon_name' => 'Ventosa', 'price' => 100]);
+
+        $this->actingAs($cashier)->post(route('appointments.store'), [
+            'appointment_type' => 'walk_in',
+            'customer_id' => $customer->id,
+            'service_id' => $service->id,
+            'therapist_id' => $therapist->id,
+            'appointment_date' => 'not-a-date',
+            'appointment_time' => 'not-a-time',
+            'addon_ids' => [$addon->id, $addon->id],
+        ])->assertRedirect(route('appointments', ['date' => '2026-11-27']));
+
+        $this->assertDatabaseHas('appointments', [
+            'customer_id' => $customer->id,
+            'therapist_id' => $therapist->id,
+            'appointment_date' => '2026-11-27',
+            'appointment_time' => '12:15:30',
+            'appointment_type' => 'walk_in',
+            'reserved_price' => 300,
+            'appointment_status' => 'in_service',
+        ]);
+        $appointment = Appointment::query()->firstOrFail();
+        $this->assertDatabaseHas('appointment_addons', [
+            'appointment_id' => $appointment->id,
+            'addon_id' => $addon->id,
+        ]);
+        $this->assertSame('in_service', $therapist->fresh()->availability_status);
+        $this->assertDatabaseCount('appointment_addons', 1);
+    }
+
+    public function test_walk_in_requires_a_combo_addon_and_an_available_therapist(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-27 12:00:00', 'Asia/Manila'));
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Walk-in Customer']);
+        $service = Service::create([
+            'service_name' => 'Combo (Swedish Massage + 1 Add-on)',
+            'duration' => 60,
+            'happy_hour_price' => 500,
+            'regular_price' => 600,
+        ]);
+        $therapist = $this->createTherapist(['availability_status' => 'in_service']);
+        $this->createSchedule($therapist, '2026-11-27');
+        $addon = Addon::create(['addon_name' => 'Ventosa', 'price' => 100]);
+        $input = [
+            'appointment_type' => 'walk_in',
+            'customer_id' => $customer->id,
+            'service_id' => $service->id,
+            'therapist_id' => $therapist->id,
+        ];
+
+        $this->actingAs($cashier)->from(route('appointments'))->post(route('appointments.store'), $input)
+            ->assertRedirect(route('appointments'))
+            ->assertSessionHasErrors('addon_ids');
+
+        $this->actingAs($cashier)->from(route('appointments'))->post(route('appointments.store'), [
+            ...$input,
+            'addon_ids' => [$addon->id],
+        ])->assertRedirect(route('appointments'))
+            ->assertSessionHasErrors('therapist_id');
+
+        $this->assertDatabaseCount('appointments', 0);
+    }
+
+    public function test_walk_in_availability_ignores_date_and_time_and_excludes_busy_therapists(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-27 12:00:00', 'Asia/Manila'));
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $service = $this->createService();
+        $available = $this->createTherapist(['therapist_name' => 'Available Therapist']);
+        $offDuty = $this->createTherapist([
+            'therapist_name' => 'Off Duty Therapist',
+            'availability_status' => 'off_duty',
+        ]);
+        $inService = $this->createTherapist([
+            'therapist_name' => 'In Service Therapist',
+            'availability_status' => 'in_service',
+        ]);
+        $this->createSchedule($available, '2026-11-27');
+        $this->createSchedule($offDuty, '2026-11-27');
+        $this->createSchedule($inService, '2026-11-27');
+
+        $this->actingAs($cashier)->get(route('appointments.available-therapists', [
+            'service_id' => $service->id,
+            'appointment_type' => 'walk_in',
+            'appointment_date' => 'not-a-date',
+            'appointment_time' => 'not-a-time',
+        ]))->assertOk()
+            ->assertExactJson([['id' => $available->id, 'name' => 'Available Therapist']]);
+    }
+
+    public function test_walk_in_rejects_closed_times_and_services_that_end_after_closing(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Walk-in Customer']);
+        $service = $this->createService(duration: 60);
+        $therapist = $this->createTherapist();
+        $this->createSchedule($therapist, '2026-11-27');
+        $input = [
+            'appointment_type' => 'walk_in',
+            'customer_id' => $customer->id,
+            'service_id' => $service->id,
+            'therapist_id' => $therapist->id,
+        ];
+
+        $this->travelTo(Carbon::parse('2026-11-27 09:00:00', 'Asia/Manila'));
+        $this->actingAs($cashier)->from(route('appointments'))->post(route('appointments.store'), $input)
+            ->assertRedirect(route('appointments'))
+            ->assertSessionHasErrors('appointment_time');
+
+        $this->travelTo(Carbon::parse('2026-11-27 22:30:00', 'Asia/Manila'));
+        $this->actingAs($cashier)->from(route('appointments'))->post(route('appointments.store'), $input)
+            ->assertRedirect(route('appointments'))
+            ->assertSessionHasErrors('appointment_time');
+
+        $service->update(['regular_price' => null]);
+        $this->travelTo(Carbon::parse('2026-11-27 17:00:00', 'Asia/Manila'));
+        $this->actingAs($cashier)->from(route('appointments'))->post(route('appointments.store'), $input)
+            ->assertRedirect(route('appointments'))
+            ->assertSessionHasErrors('service_id');
+
+        $this->assertDatabaseCount('appointments', 0);
     }
 
     private function createService(

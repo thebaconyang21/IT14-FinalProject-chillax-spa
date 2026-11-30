@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Addon;
 use App\Models\Appointment;
 use App\Models\Customer;
 use App\Models\Service;
@@ -25,30 +26,34 @@ class AppointmentController extends Controller
     {
         $validated = $request->validate([
             'date' => ['sometimes', 'required', 'date_format:Y-m-d'],
-            'status' => ['sometimes', 'nullable', Rule::in(['all', 'upcoming', 'arrived', 'in_service', 'completed'])],
+            'status' => ['sometimes', 'nullable', Rule::in(['all', 'upcoming', 'pending', 'confirmed', 'arrived', 'in_service', 'completed', 'cancelled'])],
             'search' => ['sometimes', 'nullable', 'string'],
+            'service_id' => ['sometimes', 'nullable', 'integer', 'exists:services,id'],
         ]);
         $date = $validated['date'] ?? today()->toDateString();
         $status = ($validated['status'] ?? '') ?: 'all';
         $search = trim($validated['search'] ?? '');
+        $serviceId = $validated['service_id'] ?? '';
 
         $appointments = Appointment::query()
             ->where('appointment_date', $date)
-            ->when($status === 'upcoming', function (Builder $query): void {
-                $query->whereIn('appointment_status', ['pending', 'confirmed']);
-            })
-            ->when(in_array($status, ['arrived', 'in_service', 'completed'], true), function (Builder $query) use ($status): void {
-                $query->where('appointment_status', $status);
-            })
+            ->when($status === 'upcoming', fn (Builder $query) => $query->whereIn('appointment_status', ['pending', 'confirmed']))
+            ->when(! in_array($status, ['all', 'upcoming'], true), fn (Builder $query) => $query->where('appointment_status', $status))
+            ->when($serviceId !== '', fn (Builder $query) => $query->where('service_id', $serviceId))
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $query->whereHas('customer', function (Builder $customerQuery) use ($search): void {
                     $customerQuery->where('customer_name', 'like', '%'.$search.'%');
                 });
             })
             ->with(['customer', 'service', 'therapist'])
+            ->when($request->integer('highlight') > 0 || (int) session('highlight_appointment_id') > 0, function (Builder $query) use ($request): void {
+                $highlightId = $request->integer('highlight') ?: (int) session('highlight_appointment_id');
+                $query->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [$highlightId]);
+            })
             ->orderBy('appointment_time')
             ->orderBy('id')
-            ->get();
+            ->paginate(10)
+            ->withQueryString();
 
         $upcomingReminder = Appointment::query()
             ->where('appointment_date', today()->toDateString())
@@ -67,15 +72,18 @@ class AppointmentController extends Controller
         $customers = Customer::query()->orderBy('customer_name')->get(['id', 'customer_name', 'contact_number']);
         $services = Service::query()->active()->orderBy('service_name')->get();
         $therapists = Therapist::query()->active()->orderBy('therapist_name')->get();
+        $addons = Addon::query()->active()->orderBy('addon_name')->get();
 
         return view('appointments', compact(
             'appointments',
             'customers',
             'services',
             'therapists',
+            'addons',
             'date',
             'status',
             'search',
+            'serviceId',
             'upcomingReminder',
             'minutesUntilReminder',
         ));
@@ -83,38 +91,83 @@ class AppointmentController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate($this->appointmentRules(), $this->appointmentMessages());
+        $appointmentType = $request->input('appointment_type', 'advance');
+        $rules = $this->appointmentRules();
+
+        if ($appointmentType === 'walk_in') {
+            unset($rules['appointment_date'], $rules['appointment_time']);
+        }
+
+        $validated = $request->validate([
+            ...$rules,
+            'appointment_type' => ['sometimes', 'required', Rule::in(['advance', 'walk_in'])],
+            'addon_ids' => ['sometimes', 'array'],
+            'addon_ids.*' => ['integer', Rule::exists('addons', 'id')->where('is_active', true)],
+        ], $this->appointmentMessages());
+        $appointmentType = $validated['appointment_type'] ?? 'advance';
         $service = Service::query()->active()->findOrFail($validated['service_id']);
         $therapist = Therapist::query()->active()->findOrFail($validated['therapist_id']);
+        $addonIds = array_values(array_unique(array_map('intval', $validated['addon_ids'] ?? [])));
 
-        return DB::transaction(function () use ($validated, $service, $therapist): RedirectResponse {
+        if ($service->service_name === 'Combo (Swedish Massage + 1 Add-on)' && $addonIds === []) {
+            throw ValidationException::withMessages([
+                'addon_ids' => 'Select at least one add-on for the combo service.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($validated, $service, $therapist, $appointmentType, $addonIds): RedirectResponse {
             $lockedTherapist = Therapist::query()
                 ->active()
                 ->whereKey($therapist->id)
                 ->lockForUpdate()
                 ->firstOrFail();
             $customer = $this->customerFromValidatedInput($validated);
-            $reservedPrice = $this->assertSlotIsAvailable(
-                $service,
-                $lockedTherapist,
-                $validated['appointment_date'],
-                $validated['appointment_time'],
-            );
+            if ($appointmentType === 'walk_in') {
+                $now = Carbon::now('Asia/Manila');
+                $appointmentDate = $now->toDateString();
+                $appointmentTime = $now->format('H:i:s');
+                $reservedPrice = $this->assertWalkInIsAvailable(
+                    $service,
+                    $lockedTherapist,
+                    $appointmentDate,
+                    $appointmentTime,
+                    $now,
+                    $addonIds,
+                );
+                $appointmentStatus = 'in_service';
+            } else {
+                $appointmentDate = $validated['appointment_date'];
+                $appointmentTime = $validated['appointment_time'];
+                $reservedPrice = $this->assertSlotIsAvailable(
+                    $service,
+                    $lockedTherapist,
+                    $appointmentDate,
+                    $appointmentTime,
+                );
+                $appointmentStatus = 'pending';
+            }
 
-            Appointment::create([
+            $appointment = Appointment::create([
                 'customer_id' => $customer->id,
                 'therapist_id' => $lockedTherapist->id,
                 'service_id' => $service->id,
                 'user_id' => auth()->id(),
-                'appointment_date' => $validated['appointment_date'],
-                'appointment_time' => $validated['appointment_time'],
+                'appointment_date' => $appointmentDate,
+                'appointment_time' => $appointmentTime,
+                'appointment_type' => $appointmentType,
                 'reserved_price' => $reservedPrice,
-                'appointment_status' => 'pending',
+                'appointment_status' => $appointmentStatus,
             ]);
+            $appointment->addons()->sync($addonIds);
+
+            if ($appointmentType === 'walk_in') {
+                $lockedTherapist->update(['availability_status' => 'in_service']);
+            }
 
             return redirect()
-                ->route('appointments', ['date' => $validated['appointment_date']])
-                ->with('success', 'Appointment created successfully.');
+                ->route('appointments', ['date' => $appointmentDate])
+                ->with('success', 'Appointment created successfully.')
+                ->with('highlight_appointment_id', $appointment->id);
         });
     }
 
@@ -137,6 +190,9 @@ class AppointmentController extends Controller
 
         return response()->json([
             'id' => $appointment->id,
+            'customer_id' => $appointment->customer_id,
+            'service_id' => $appointment->service_id,
+            'therapist_id' => $appointment->therapist_id,
             'customer_name' => $appointment->customer->customer_name,
             'contact_number' => $appointment->customer->contact_number,
             'is_returning_customer' => $isReturningCustomer,
@@ -263,13 +319,53 @@ class AppointmentController extends Controller
 
     public function availableTherapists(Request $request): JsonResponse
     {
-        $validated = $request->validate([
+        $appointmentType = $request->input('appointment_type', 'advance');
+        $rules = [
             'service_id' => ['required', 'integer', 'exists:services,id'],
-            'appointment_date' => ['required', 'date_format:Y-m-d'],
-            'appointment_time' => ['required', 'date_format:H:i'],
+            'appointment_type' => ['sometimes', 'required', Rule::in(['advance', 'walk_in'])],
             'appointment_id' => ['nullable', 'integer', 'exists:appointments,id'],
-        ]);
+        ];
+
+        if ($appointmentType !== 'walk_in') {
+            $rules['appointment_date'] = ['required', 'date_format:Y-m-d'];
+            $rules['appointment_time'] = ['required', 'date_format:H:i'];
+        }
+
+        $validated = $request->validate($rules);
+        $appointmentType = $validated['appointment_type'] ?? 'advance';
         $service = Service::query()->active()->findOrFail($validated['service_id']);
+
+        if ($appointmentType === 'walk_in') {
+            $now = Carbon::now('Asia/Manila');
+            $appointmentDate = $now->toDateString();
+            $appointmentTime = $now->format('H:i:s');
+            $end = $this->scheduler->endTime($service, $appointmentDate, $appointmentTime);
+            $openingTime = (string) config('spa.operating_hours.start');
+            $closingTime = Carbon::parse($appointmentDate.' '.config('spa.operating_hours.end'));
+
+            if ($now->format('H:i') < $openingTime
+                || $end->gt($closingTime)
+                || $this->scheduler->priceFor($service, $appointmentDate, $appointmentTime) === null) {
+                return response()->json([]);
+            }
+
+            $therapists = $this->scheduler->availableTherapists(
+                $service,
+                $appointmentDate,
+                $appointmentTime,
+            )->reject(fn (Therapist $therapist): bool => in_array(
+                $therapist->availability_status,
+                ['off_duty', 'in_service'],
+                true,
+            ))->values();
+
+            return response()->json(
+                $therapists->map(fn (Therapist $therapist): array => [
+                    'id' => $therapist->id,
+                    'name' => $therapist->therapist_name,
+                ])->values()
+            );
+        }
         $therapists = $this->scheduler->availableTherapists(
             $service,
             $validated['appointment_date'],
@@ -370,6 +466,59 @@ class AppointmentController extends Controller
         if (! $this->scheduler->therapistIsFree($therapist, $date, $start, $end, $ignoreAppointmentId)) {
             throw ValidationException::withMessages([
                 'therapist_id' => 'This therapist is not available at the selected date and time.',
+            ]);
+        }
+
+        return $price;
+    }
+
+    /**
+     * @param  array<int, int>  $addonIds
+     */
+    private function assertWalkInIsAvailable(
+        Service $service,
+        Therapist $therapist,
+        string $date,
+        string $time,
+        Carbon $now,
+        array $addonIds,
+    ): float {
+        $openingTime = (string) config('spa.operating_hours.start');
+
+        if ($now->format('H:i') < $openingTime) {
+            throw ValidationException::withMessages([
+                'appointment_time' => 'Walk-in appointments are available from '.Carbon::createFromFormat('H:i', $openingTime, 'Asia/Manila')->format('g:i A').'.',
+            ]);
+        }
+
+        $start = Carbon::parse($date.' '.$time);
+        $end = $this->scheduler->endTime($service, $date, $time);
+        $closingTime = Carbon::parse($date.' '.config('spa.operating_hours.end'));
+
+        if ($end->gt($closingTime)) {
+            throw ValidationException::withMessages([
+                'appointment_time' => 'The service must end by '.$closingTime->format('g:i A').'.',
+            ]);
+        }
+
+        $price = $this->scheduler->priceFor($service, $date, $now->format('H:i'));
+
+        if ($price === null) {
+            throw ValidationException::withMessages([
+                'service_id' => "{$service->service_name} is not offered at this time.",
+            ]);
+        }
+
+        if ($service->service_name === 'Combo (Swedish Massage + 1 Add-on)' && $addonIds === []) {
+            throw ValidationException::withMessages([
+                'addon_ids' => 'Select at least one add-on for the combo service.',
+            ]);
+        }
+
+        if (in_array($therapist->availability_status, ['off_duty', 'in_service'], true)
+            || ! $this->scheduler->therapistIsFree($therapist, $date, $start, $end)) {
+            throw ValidationException::withMessages([
+                'therapist_id' => 'This therapist is not available for a walk-in appointment.',
             ]);
         }
 

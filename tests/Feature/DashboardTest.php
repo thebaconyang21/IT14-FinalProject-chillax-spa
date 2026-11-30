@@ -18,6 +18,17 @@ class DashboardTest extends TestCase
 
     public function test_dashboard_route_renders_overview_appointments_availability_and_actions(): void
     {
+        $this->travelTo('2026-11-30 12:00:00');
+        $therapist = Therapist::create([
+            'therapist_name' => 'Dashboard Therapist',
+            'availability_status' => 'available',
+        ]);
+        TherapistSchedule::create([
+            'therapist_id' => $therapist->id,
+            'schedule_date' => '2026-11-30',
+            'start_time' => '10:00:00',
+            'end_time' => '23:00:00',
+        ]);
         $response = $this->actingAs(User::factory()->create(['name' => 'Cashier', 'role' => 'cashier']))->get('/dashboard');
 
         $response->assertOk()
@@ -27,10 +38,11 @@ class DashboardTest extends TestCase
             ->assertSee("Today's Appointments")
             ->assertSee('Appointments by Status')
             ->assertSee('Available Therapists')
+            ->assertSee('1 of 1')
             ->assertSee('Pending Appointments')
             ->assertSee('Upcoming Appointments')
             ->assertSee('Weekly Sales')
-            ->assertSee('New Appointment')
+            ->assertSee('Client Reception')
             ->assertSee('Open POS')
             ->assertSee('Add Customer');
     }
