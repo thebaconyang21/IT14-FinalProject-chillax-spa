@@ -1,31 +1,68 @@
 # Chillax Spa Management
 
-A Laravel application for managing spa services, appointments, point-of-sale transactions, therapist commissions, and reports.
+A Laravel application for managing spa services, appointments, point-of-sale transactions, therapist commissions, and reports. This guide configures the local application to use MySQL. PHPUnit tests use an isolated in-memory SQLite database.
 
 ## Requirements
 
 - PHP 8.5 or later
 - Composer
 - Node.js 20.19+ or 22.12+, and npm
+- XAMPP with MySQL/MariaDB
 
-## First-time local setup
+## First-time local setup with XAMPP and MySQL
 
-Open PowerShell in the project root (the folder containing `artisan`) and run:
+1. Open the XAMPP Control Panel and start **MySQL**. Start **Apache** too if you want to open phpMyAdmin.
+2. Open [http://localhost/phpmyadmin](http://localhost/phpmyadmin) and create a database named `chillax_spa` if it does not already exist. Keep the existing database if it already contains your tables or data.
+3. Open PowerShell in the project root (the folder containing `artisan`). Install dependencies and create `.env` if needed:
 
-```powershell
-composer install
-npm install
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-php artisan key:generate
-if (-not (Test-Path database\database.sqlite)) { New-Item -ItemType File -Path database\database.sqlite }
-php artisan migrate --seed --seeder=DemoSeeder
-```
+   ```powershell
+   composer install
+   npm install
+   if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+   ```
 
-The included `.env.example` uses SQLite, so the commands above create and migrate a local SQLite database and seed sample/demo data. Do not use the demo seeder in production.
+4. Open `.env` and set the database connection to match your XAMPP MySQL account. This project's XAMPP setup uses port `3307`; use the port shown in your XAMPP configuration if yours differs.
 
-## Run the application
+   ```dotenv
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3307
+   DB_DATABASE=chillax_spa
+   DB_USERNAME=root
+   DB_PASSWORD=your-mysql-password
+   ```
 
-Open two PowerShell terminals in the project root.
+   Replace the username and password with the credentials you use for MySQL. Keep `.env` private; do not commit it or share its password.
+
+5. On a new installation, generate the Laravel application key if `APP_KEY` in `.env` is empty:
+
+   ```powershell
+   php artisan key:generate
+   ```
+
+   Do not regenerate an existing key; changing it can invalidate sessions and encrypted data.
+
+6. Clear any cached configuration, then check which migrations have run:
+
+   ```powershell
+   php artisan config:clear
+   php artisan migrate:status
+   ```
+
+   The pending [`2026_12_02_040149_add_is_active_to_therapists_table.php`](database/migrations/2026_12_02_040149_add_is_active_to_therapists_table.php) checks whether `therapists.is_active` exists before adding it. The earlier [`2026_11_30_122543_add_active_statuses_and_soft_deletes_to_resource_records.php`](database/migrations/2026_11_30_122543_add_active_statuses_and_soft_deletes_to_resource_records.php) normally creates that column first. The later migration has an intentionally empty `down()` because the 11/30 migration owns the column. Do not use `php artisan migrate:fresh` on a database with data; it drops all tables.
+
+7. On a new, empty database, run migrations and optionally seed local demo data:
+
+   ```powershell
+   php artisan migrate
+   php artisan db:seed --class=DemoSeeder
+   ```
+
+   Skip the demo seeder if your database already has users or data you want to keep. Never use demo accounts or demo data in production.
+
+## Open the application
+
+Keep MySQL running in XAMPP. Open two PowerShell terminals in the project root.
 
 In the first terminal, start Laravel:
 
@@ -33,15 +70,15 @@ In the first terminal, start Laravel:
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-In the second terminal, start Vite:
+In the second terminal, start the frontend asset server:
 
 ```powershell
 npm run dev
 ```
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser. Keep both terminals running while using the app. Press `Ctrl+C` in each terminal to stop its process.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser. If you also started Apache, open [http://localhost/phpmyadmin](http://localhost/phpmyadmin) to manage the MySQL database. Keep both Laravel and Vite terminals running while using the app. Press `Ctrl+C` in each terminal to stop it.
 
-The demo seeder creates local sample data and these demo-only accounts:
+When `DemoSeeder` has been run, it creates local sample data and these demo-only accounts:
 
 | Role | Username | Password |
 | --- | --- | --- |
@@ -49,6 +86,13 @@ The demo seeder creates local sample data and these demo-only accounts:
 | Cashier | `cashier` | `cashier123` |
 
 Never use these demo credentials in a production environment.
+
+## Troubleshooting the database connection
+
+- If Laravel reports “Access denied”, confirm `DB_USERNAME` and `DB_PASSWORD` match your MySQL login.
+- If Laravel cannot connect, confirm MySQL is running and `DB_HOST`/`DB_PORT` match the XAMPP MySQL settings.
+- After changing `.env`, run `php artisan config:clear` before retrying.
+- Run `php artisan migrate:status` to inspect migration state. Do not use `migrate:fresh` to fix a connection or migration problem.
 
 ## Production account seeding
 
@@ -81,9 +125,9 @@ vendor\bin\pint
 npm run build
 ```
 
-## SQLite backup and restore
+## SQLite backup and restore (SQLite only)
 
-Stop the application and any queue workers before copying the SQLite database. From PowerShell, create a timestamped backup:
+These instructions apply only when the application is configured to use SQLite. They do not back up the MySQL database. Stop the application and any queue workers before copying the SQLite database. From PowerShell, create a timestamped backup:
 
 ```powershell
 New-Item -ItemType Directory -Force backups | Out-Null
