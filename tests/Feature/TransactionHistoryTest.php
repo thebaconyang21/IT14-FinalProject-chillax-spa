@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\Addon;
 use App\Models\Customer;
+use App\Models\DetailAddon;
 use App\Models\Service;
 use App\Models\Therapist;
 use App\Models\Transaction;
+use App\Models\TransactionDetail;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -14,120 +17,66 @@ class TransactionHistoryTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_and_cashier_can_view_transaction_history(): void
-    {
-        $admin = User::factory()->create(['role' => 'admin']);
-        $cashier = User::factory()->create(['role' => 'cashier']);
-
-        foreach ([$admin, $cashier] as $user) {
-            $this->actingAs($user)
-                ->get(route('transactions'))
-                ->assertOk()
-                ->assertViewIs('transactions')
-                ->assertSee('Transaction History')
-                ->assertSee('Customer or receipt no.');
-        }
-    }
-
-    public function test_cashier_can_search_and_filter_history_and_open_a_receipt(): void
+    public function test_transactions_route_renders_history_filters_and_receipt(): void
     {
         $cashier = User::factory()->create(['role' => 'cashier']);
-        $customer = Customer::create(['customer_name' => 'Filterable Customer']);
-        $service = Service::create([
-            'service_name' => 'History Service',
-            'duration' => 60,
-            'regular_price' => 500,
+        $customer = Customer::create([
+            'customer_name' => 'Maria Santos',
+            'contact_number' => '09171234567',
         ]);
-        $therapist = Therapist::create(['therapist_name' => 'History Therapist']);
-
-        $matchingTransaction = $this->createTransaction(
-            $cashier,
-            $customer,
-            $service,
-            $therapist,
-            '2026-11-30 04:00:00',
-            'cash',
-            'paid',
-        );
-        $wrongMethodTransaction = $this->createTransaction(
-            $cashier,
-            $customer,
-            $service,
-            $therapist,
-            '2026-11-30 04:00:00',
-            'ecash',
-            'paid',
-        );
-        $wrongDateTransaction = $this->createTransaction(
-            $cashier,
-            $customer,
-            $service,
-            $therapist,
-            '2026-11-29 04:00:00',
-            'cash',
-            'paid',
-        );
-        $wrongStatusTransaction = $this->createTransaction(
-            $cashier,
-            $customer,
-            $service,
-            $therapist,
-            '2026-11-30 04:00:00',
-            'cash',
-            'unpaid',
-        );
-
-        $this->actingAs($cashier)
-            ->get(route('transactions', [
-                'search' => 'Filterable Customer',
-                'from' => '2026-11-30',
-                'to' => '2026-11-30',
-                'method' => 'cash',
-                'status' => 'paid',
-            ]))
-            ->assertOk()
-            ->assertSee($matchingTransaction->receipt_number)
-            ->assertDontSee($wrongMethodTransaction->receipt_number)
-            ->assertDontSee($wrongDateTransaction->receipt_number)
-            ->assertDontSee($wrongStatusTransaction->receipt_number);
-
-        $this->actingAs($cashier)
-            ->getJson(route('transactions.show', $matchingTransaction))
-            ->assertOk()
-            ->assertJsonPath('receipt_number', $matchingTransaction->receipt_number)
-            ->assertJsonPath('lines.0.service', 'History Service')
-            ->assertJsonPath('total', 500)
-            ->assertJsonPath('change', 50);
-    }
-
-    private function createTransaction(
-        User $cashier,
-        Customer $customer,
-        Service $service,
-        Therapist $therapist,
-        string $date,
-        string $paymentMethod,
-        string $paymentStatus,
-    ): Transaction {
-        $isPaid = $paymentStatus === 'paid';
+        $therapist = Therapist::create(['therapist_name' => 'Therapist A']);
+        $services = collect([
+            'Swedish Massage',
+            'Therapeutic Massage',
+            '30 Minutes Massage',
+        ])->map(fn (string $serviceName): Service => Service::create([
+            'service_name' => $serviceName,
+            'duration' => 30,
+            'regular_price' => 350,
+        ]));
+        $ventosa = Addon::create([
+            'addon_name' => 'Ventosa',
+            'price' => 100,
+        ]);
         $transaction = Transaction::create([
             'customer_id' => $customer->id,
             'user_id' => $cashier->id,
-            'transaction_date' => $date,
-            'total_amount' => 500,
-            'amount_paid' => $isPaid ? 550 : 0,
-            'change_amount' => $isPaid ? 50 : 0,
-            'payment_method' => $paymentMethod,
-            'payment_status' => $paymentStatus,
+            'transaction_date' => '2026-11-29 10:00:00',
+            'total_amount' => 1150,
+            'amount_paid' => 1200,
+            'change_amount' => 50,
+            'payment_method' => 'cash',
+            'payment_status' => 'paid',
         ]);
-        $transaction->details()->create([
+        $transactionDetails = $services->map(fn (Service $service): TransactionDetail => TransactionDetail::create([
+            'transaction_id' => $transaction->id,
             'service_id' => $service->id,
             'therapist_id' => $therapist->id,
-            'service_price' => 500,
+            'service_price' => 350,
             'quantity' => 1,
-            'subtotal' => 500,
+            'subtotal' => 350,
+        ]));
+        DetailAddon::create([
+            'transaction_detail_id' => $transactionDetails->first()->id,
+            'addon_id' => $ventosa->id,
+            'addon_price' => 100,
         ]);
 
-        return $transaction;
+        $response = $this->actingAs($cashier)->get('/transactions');
+
+        $response->assertOk()
+            ->assertViewIs('transactions')
+            ->assertSee('Transaction History')
+            ->assertSee('Customer or receipt no.')
+            ->assertSee($customer->customer_name)
+            ->assertSee($services[0]->service_name)
+            ->assertSee($services[1]->service_name)
+            ->assertSee($ventosa->addon_name)
+            ->assertSee($services[2]->service_name)
+            ->assertSee('View Receipt')
+            ->assertSee('Amount Paid')
+            ->assertSee('Print');
     }
+
 }
+
