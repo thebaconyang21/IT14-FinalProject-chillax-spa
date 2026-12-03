@@ -4,6 +4,8 @@ A Laravel application for managing spa services, appointments, point-of-sale tra
 
 ## Run with Docker
 
+Docker Desktop (Windows or macOS) or Docker Engine with Docker Compose must be running. The first build may take several minutes while dependencies and frontend assets are installed.
+
 ```powershell
 docker compose up --build
 ```
@@ -15,14 +17,17 @@ Then open http://localhost:8000
 
 These are demo credentials for local use only.
 
+Docker runs the database migrations and seeds the initial accounts automatically. Set `INITIAL_ADMIN_PASSWORD` and `INITIAL_CASHIER_PASSWORD` in the environment to override the application login passwords. Do not use the defaults in production.
+
+Press `Ctrl+C` to stop the foreground containers. To stop containers and remove the containers and local database volume, run `docker compose down -v`.
+
 ## Requirements
 
-- PHP 8.5 or later
+- Docker Desktop or Docker Engine with Docker Compose
+- PHP 8.5 or later for local XAMPP setup
 - Composer
 - Node.js 20.19+ or 22.12+, and npm
 - XAMPP with MySQL/MariaDB
-
-Docker runs the database migrations and seeds the initial accounts automatically. Set `INITIAL_ADMIN_PASSWORD` and `INITIAL_CASHIER_PASSWORD` in the environment to override the application login passwords. Do not use the defaults in production.
 
 ## First-time local setup with XAMPP and MySQL
 
@@ -45,9 +50,19 @@ Docker runs the database migrations and seeds the initial accounts automatically
    DB_DATABASE=chillax_spa
    DB_USERNAME=root
    DB_PASSWORD=your-mysql-password
+
+   INITIAL_ADMIN_NAME="Spa Administrator"
+   INITIAL_ADMIN_USERNAME=admin
+   INITIAL_ADMIN_EMAIL=admin@example.test
+   INITIAL_ADMIN_PASSWORD=<your-local-admin-password-at-least-12-characters>
+   INITIAL_CASHIER_NAME="Spa Cashier"
+   INITIAL_CASHIER_USERNAME=cashier
+   INITIAL_CASHIER_EMAIL=cashier@example.test
+   INITIAL_CASHIER_PASSWORD=<your-local-cashier-password-at-least-12-characters>
    ```
 
    Replace the username and password with the credentials you use for MySQL. Keep `.env` private; do not commit it or share its password.
+   Set the four `INITIAL_*_USERNAME`, `INITIAL_*_EMAIL`, and `INITIAL_*_PASSWORD` values as needed. The initial account passwords must contain at least 12 characters.
 
 5. On a new installation, generate the Laravel application key if `APP_KEY` in `.env` is empty:
 
@@ -66,14 +81,13 @@ Docker runs the database migrations and seeds the initial accounts automatically
 
    The pending [`2026_12_02_040149_add_is_active_to_therapists_table.php`](database/migrations/2026_12_02_040149_add_is_active_to_therapists_table.php) checks whether `therapists.is_active` exists before adding it. The earlier [`2026_11_30_122543_add_active_statuses_and_soft_deletes_to_resource_records.php`](database/migrations/2026_11_30_122543_add_active_statuses_and_soft_deletes_to_resource_records.php) normally creates that column first. The later migration has an intentionally empty `down()` because the 11/30 migration owns the column. Do not use `php artisan migrate:fresh` on a database with data; it drops all tables.
 
-7. On a new, empty database, run migrations and optionally seed local demo data:
+7. On a new, empty database, run migrations and seed the configured initial accounts:
 
    ```powershell
-   php artisan migrate
-   php artisan db:seed --class=DemoSeeder
+   php artisan migrate --seed
    ```
 
-   Skip the demo seeder if your database already has users or data you want to keep. Never use demo accounts or demo data in production.
+   To add sample operational data for local testing, run `php artisan db:seed --class=DemoSeeder` after the initial accounts exist. Never seed demo data or demo accounts in production.
 
 ## Open the application
 
