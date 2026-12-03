@@ -2,12 +2,27 @@
 
 A Laravel application for managing spa services, appointments, point-of-sale transactions, therapist commissions, and reports. This guide configures the local application to use MySQL. PHPUnit tests use an isolated in-memory SQLite database.
 
+## Run with Docker
+
+```powershell
+docker compose up --build
+```
+
+Then open http://localhost:8000
+- Admin: admin / Admin-Chillax-2026
+- Cashier: cashier / Cashier-Chillax-2026
+- phpMyAdmin: http://localhost:8080 (root / secret)
+
+These are demo credentials for local use only.
+
 ## Requirements
 
 - PHP 8.5 or later
 - Composer
 - Node.js 20.19+ or 22.12+, and npm
 - XAMPP with MySQL/MariaDB
+
+Docker runs the database migrations and seeds the initial accounts automatically. Set `INITIAL_ADMIN_PASSWORD` and `INITIAL_CASHIER_PASSWORD` in the environment to override the application login passwords. Do not use the defaults in production.
 
 ## First-time local setup with XAMPP and MySQL
 
@@ -78,14 +93,7 @@ npm run dev
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser. If you also started Apache, open [http://localhost/phpmyadmin](http://localhost/phpmyadmin) to manage the MySQL database. Keep both Laravel and Vite terminals running while using the app. Press `Ctrl+C` in each terminal to stop it.
 
-When `DemoSeeder` has been run, it creates local sample data and these demo-only accounts:
-
-| Role | Username | Password |
-| --- | --- | --- |
-| Admin | `admin` | `admin123` |
-| Cashier | `cashier` | `cashier123` |
-
-Never use these demo credentials in a production environment.
+The XAMPP/local setup uses the account values configured through `INITIAL_ADMIN_PASSWORD` and `INITIAL_CASHIER_PASSWORD` in `.env`. For local-only Docker credentials, use the defaults shown above. Never use demo credentials in a production environment.
 
 ## Troubleshooting the database connection
 
