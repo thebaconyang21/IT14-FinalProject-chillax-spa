@@ -7,7 +7,7 @@ COPY . .
 RUN npm run build
 
 # Stage 2: PHP application
-FROM php:8.4-cli
+FROM php:8.5-cli
 RUN apt-get update && apt-get install -y git unzip libzip-dev libicu-dev \
     && docker-php-ext-install pdo_mysql bcmath zip intl \
     && rm -rf /var/lib/apt/lists/*
