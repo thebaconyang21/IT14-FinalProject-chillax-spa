@@ -30,10 +30,10 @@ class AppointmentSchedulerTest extends TestCase
             '2026-11-27 12:30:00',
             $scheduler->endTime($service, '2026-11-27', '11:00')->format('Y-m-d H:i:s'),
         );
-        $this->assertSame(300.0, $scheduler->priceFor($service, '2026-11-27', '10:00'));
-        $this->assertSame(300.0, $scheduler->priceFor($service, '2026-11-27', '14:59'));
-        $this->assertSame(350.0, $scheduler->priceFor($service, '2026-11-27', '15:00'));
-        $this->assertSame(350.0, $scheduler->priceFor($service, '2026-11-28', '10:00'));
+        $this->assertSame(350.0, $scheduler->priceFor($service, '2026-11-28', '10:59'));
+        $this->assertSame(300.0, $scheduler->priceFor($service, '2026-11-28', '11:00'));
+        $this->assertSame(300.0, $scheduler->priceFor($service, '2026-11-28', '15:59'));
+        $this->assertSame(350.0, $scheduler->priceFor($service, '2026-11-28', '16:00'));
 
         $happyHourUnavailableService = Service::create([
             'service_name' => 'Regular Only Massage',
@@ -41,9 +41,9 @@ class AppointmentSchedulerTest extends TestCase
             'happy_hour_price' => null,
             'regular_price' => 400,
         ]);
-        $this->assertNull($scheduler->priceFor($happyHourUnavailableService, '2026-11-27', '14:59'));
-        $this->assertSame(400.0, $scheduler->priceFor($happyHourUnavailableService, '2026-11-27', '15:00'));
-        $this->assertSame(400.0, $scheduler->priceFor($happyHourUnavailableService, '2026-11-28', '10:00'));
+        $this->assertNull($scheduler->priceFor($happyHourUnavailableService, '2026-11-28', '15:59'));
+        $this->assertSame(400.0, $scheduler->priceFor($happyHourUnavailableService, '2026-11-28', '16:00'));
+        $this->assertSame(400.0, $scheduler->priceFor($happyHourUnavailableService, '2026-11-28', '10:59'));
     }
 
     public function test_therapist_free_check_requires_full_schedule_and_non_overlapping_appointments(): void

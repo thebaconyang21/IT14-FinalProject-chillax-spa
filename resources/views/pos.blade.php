@@ -33,7 +33,7 @@
                         <label class="mt-2 inline-flex items-center gap-2 text-xs text-ink/70"><input id="new-customer-toggle" type="checkbox" @checked(old('new_customer_name')) class="rounded border-maroon/30 text-maroon"> Add a new customer</label>
                     @endif
                 </div>
-                <div class="rounded-lg bg-cream/70 p-3 text-sm text-ink/70"><span class="font-medium text-ink">Pricing</span><p class="mt-1">Prices are checked again when payment is processed.</p><p class="mt-1">Happy Hour (weekdays): {{ $happyHourStart }} - {{ $happyHourEnd }}</p></div>
+                <div class="rounded-lg bg-cream/70 p-3 text-sm text-ink/70"><span class="font-medium text-ink">Pricing</span><p class="mt-1">Prices are checked again when payment is processed.</p><p class="mt-1">Happy Hour: {{ $happyHourStart }} - {{ $happyHourEnd }}</p></div>
             </div>
         </section>
 

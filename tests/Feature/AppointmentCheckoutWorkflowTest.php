@@ -51,7 +51,7 @@ class AppointmentCheckoutWorkflowTest extends TestCase
                 'service_id' => $service->id,
                 'therapist_id' => $therapist->id,
                 'appointment_date' => '2026-11-27',
-                'appointment_time' => '10:00',
+                'appointment_time' => '11:00',
             ])
             ->assertRedirect(route('appointments', ['date' => '2026-11-27']))
             ->assertSessionHas('success', 'Appointment created successfully.');

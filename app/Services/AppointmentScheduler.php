@@ -20,10 +20,8 @@ class AppointmentScheduler
     public function isHappyHour(string $date, string $time): bool
     {
         $time = Carbon::parse($time)->format('H:i');
-        $weekday = (int) Carbon::parse($date)->format('N');
 
-        return in_array($weekday, (array) config('spa.happy_hour.weekdays'), true)
-            && $time >= config('spa.happy_hour.start')
+        return $time >= config('spa.happy_hour.start')
             && $time < config('spa.happy_hour.end');
     }
 

@@ -166,7 +166,7 @@ class AppointmentManagementTest extends TestCase
             'service_id' => $service->id,
             'therapist_id' => $therapist->id,
             'appointment_date' => '2026-11-27',
-            'appointment_time' => '10:00',
+            'appointment_time' => '11:00',
         ])->assertRedirect(route('appointments', ['date' => '2026-11-27']))
             ->assertSessionHas('success', 'Appointment created successfully.');
 
@@ -178,7 +178,7 @@ class AppointmentManagementTest extends TestCase
             'therapist_id' => $therapist->id,
             'user_id' => $cashier->id,
             'appointment_date' => '2026-11-27',
-            'appointment_time' => '10:00',
+            'appointment_time' => '11:00',
             'reserved_price' => 300,
             'appointment_status' => 'pending',
         ]);
@@ -188,7 +188,7 @@ class AppointmentManagementTest extends TestCase
             'service_id' => $service->id,
             'therapist_id' => $therapist->id,
             'appointment_date' => '2026-11-27',
-            'appointment_time' => '10:00',
+            'appointment_time' => '11:00',
         ])->assertRedirect(route('appointments', ['date' => '2026-11-27']))
             ->assertSessionHas('success', 'Appointment updated successfully.');
 
@@ -223,7 +223,7 @@ class AppointmentManagementTest extends TestCase
             'service_id' => $service->id,
             'therapist_id' => $therapist->id,
             'appointment_date' => '2026-11-27',
-            'appointment_time' => '10:00',
+            'appointment_time' => '11:00',
         ])->assertRedirect(route('appointments', ['date' => '2026-11-27']))
             ->assertSessionHas('success', 'Appointment created successfully.');
 
