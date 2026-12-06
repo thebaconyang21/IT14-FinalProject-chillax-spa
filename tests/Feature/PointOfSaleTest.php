@@ -158,6 +158,89 @@ class PointOfSaleTest extends TestCase
         $this->assertSame('arrived', $appointment->fresh()->appointment_status);
     }
 
+    public function test_cash_checkout_accepts_payment_equal_to_total_with_zero_change(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Exact Payment Customer']);
+        $service = Service::create([
+            'service_name' => 'Massage',
+            'duration' => 60,
+            'regular_price' => 500,
+        ]);
+        $therapist = Therapist::create(['therapist_name' => 'Checkout Therapist']);
+        $appointment = Appointment::create([
+            'customer_id' => $customer->id,
+            'therapist_id' => $therapist->id,
+            'service_id' => $service->id,
+            'user_id' => $cashier->id,
+            'appointment_date' => '2026-11-30',
+            'appointment_time' => '10:00:00',
+            'reserved_price' => 500,
+            'appointment_status' => 'arrived',
+        ]);
+
+        $response = $this->actingAs($cashier)->post(route('pos.store'), [
+            'appointment_id' => $appointment->id,
+            'customer_id' => $customer->id,
+            'payment_method' => 'cash',
+            'amount_paid' => 500.00,
+            'lines' => [[
+                'service_id' => $service->id,
+                'therapist_id' => $therapist->id,
+            ]],
+        ]);
+        $transaction = Transaction::query()->where('appointment_id', $appointment->id)->firstOrFail();
+
+        $response->assertRedirect(route('pos.receipt', $transaction));
+        $this->assertDatabaseHas('transactions', [
+            'id' => $transaction->id,
+            'total_amount' => 500.00,
+            'amount_paid' => 500.00,
+            'change_amount' => 0.00,
+        ]);
+    }
+
+    public function test_cash_checkout_rejects_payment_one_cent_below_total_with_validation_message(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'One Cent Short Customer']);
+        $service = Service::create([
+            'service_name' => 'Massage',
+            'duration' => 60,
+            'regular_price' => 500,
+        ]);
+        $therapist = Therapist::create(['therapist_name' => 'Checkout Therapist']);
+        $appointment = Appointment::create([
+            'customer_id' => $customer->id,
+            'therapist_id' => $therapist->id,
+            'service_id' => $service->id,
+            'user_id' => $cashier->id,
+            'appointment_date' => '2026-11-30',
+            'appointment_time' => '10:00:00',
+            'reserved_price' => 500,
+            'appointment_status' => 'arrived',
+        ]);
+
+        $response = $this->actingAs($cashier)
+            ->from(route('pos', ['appointment' => $appointment->id]))
+            ->post(route('pos.store'), [
+                'appointment_id' => $appointment->id,
+                'customer_id' => $customer->id,
+                'payment_method' => 'cash',
+                'amount_paid' => 499.99,
+                'lines' => [[
+                    'service_id' => $service->id,
+                    'therapist_id' => $therapist->id,
+                ]],
+            ]);
+
+        $response->assertRedirect(route('pos', ['appointment' => $appointment->id]))
+            ->assertSessionHasErrors([
+                'amount_paid' => 'Amount paid is less than the total.',
+            ]);
+        $this->assertDatabaseCount('transactions', 0);
+    }
+
     public function test_walk_in_checkout_saves_multiple_service_and_addon_price_snapshots(): void
     {
         $this->travelTo(Carbon::parse('2026-11-30 12:00:00', 'Asia/Manila'));
