@@ -34,7 +34,7 @@ class PointOfSaleTest extends TestCase
             ->assertSee($customer->contact_number)
             ->assertSee('Swedish Massage')
             ->assertSee('Ventosa')
-            ->assertSee('Happy Hour (weekdays): 10:00 AM - 3:00 PM')
+            ->assertSee('Happy Hour: 11:00 AM - 4:00 PM')
             ->assertSee('Order Summary')
             ->assertSee('E-cash')
             ->assertSee('+ Add another service')

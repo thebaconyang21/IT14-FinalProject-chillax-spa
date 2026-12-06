@@ -40,7 +40,7 @@
 
     <div class="mb-5 flex items-center gap-3 rounded-xl border border-gold/35 bg-gold/10 px-4 py-3.5 text-sm text-maroon">
         <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-        <p><span class="font-semibold">Happy Hour (weekdays):</span> {{ \Illuminate\Support\Carbon::createFromFormat('H:i', config('spa.happy_hour.start'))->format('g:i A') }} - {{ \Illuminate\Support\Carbon::createFromFormat('H:i', config('spa.happy_hour.end'))->format('g:i A') }}</p>
+        <p><span class="font-semibold">Happy Hour:</span> {{ \Illuminate\Support\Carbon::createFromFormat('H:i', config('spa.happy_hour.start'))->format('g:i A') }} - {{ \Illuminate\Support\Carbon::createFromFormat('H:i', config('spa.happy_hour.end'))->format('g:i A') }}</p>
     </div>
 
     <section class="mb-7 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm" aria-labelledby="services-heading">

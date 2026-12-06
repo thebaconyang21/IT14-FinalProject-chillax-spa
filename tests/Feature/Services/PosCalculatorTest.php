@@ -20,7 +20,7 @@ class PosCalculatorTest extends TestCase
             'regular_price' => 350,
         ]);
 
-        $calculated = app(PosCalculator::class)->calculate($service, [], false, '2026-11-27', '10:00');
+        $calculated = app(PosCalculator::class)->calculate($service, [], false, '2026-11-27', '11:00');
 
         $this->assertSame(300.0, $calculated['service_price']);
         $this->assertSame(300.0, $calculated['subtotal']);

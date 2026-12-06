@@ -46,8 +46,8 @@ class ServiceManagementTest extends TestCase
             ->assertSee('Database Add-on')
             ->assertSee('₱150.00')
             ->assertSee('-', false)
-            ->assertSee('Happy Hour (weekdays):')
-            ->assertSee('10:00 AM - 3:00 PM')
+            ->assertSee('Happy Hour:')
+            ->assertSee('11:00 AM - 4:00 PM')
             ->assertDontSee('Swedish Massage')
             ->assertSee('Add Service');
     }
