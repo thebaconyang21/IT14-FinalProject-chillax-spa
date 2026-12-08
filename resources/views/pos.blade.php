@@ -15,9 +15,25 @@
 @if (session('error')) <div class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{ session('error') }}</div> @endif
 @if ($errors->any()) <div class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert"><p class="font-semibold">Please correct the following:</p><ul class="mt-1 list-inside list-disc">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div> @endif
 
+<section class="mb-5 rounded-xl border border-maroon/10 bg-white p-4 shadow-sm sm:p-5" aria-labelledby="pos-queue-heading">
+    <h2 id="pos-queue-heading" class="text-base font-semibold text-ink">Ready for POS</h2>
+    <p class="mt-1 text-xs text-ink/55">Appointments stay here until payment is completed.</p>
+    <div class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        @forelse ($readyAppointments as $readyAppointment)
+            <a data-pos-appointment="{{ $readyAppointment->id }}" href="{{ route('pos', ['appointment' => $readyAppointment->id]) }}" class="rounded-lg border border-maroon/10 bg-cream/40 p-3 text-sm transition hover:border-gold hover:bg-gold/10">
+                <span class="block font-semibold text-maroon">{{ $readyAppointment->customer->customer_name }}</span>
+                <span class="mt-1 block text-ink/70">{{ $readyAppointment->service->service_name }} · {{ $readyAppointment->therapist->therapist_name }}</span>
+                <span class="mt-1 block text-xs text-ink/55">{{ \Illuminate\Support\Carbon::parse($readyAppointment->appointment_date)->format('M j, Y') }} · {{ \Illuminate\Support\Carbon::parse($readyAppointment->appointment_time)->format('g:i A') }}</span>
+            </a>
+        @empty
+            <p class="text-sm text-ink/55">No appointments are ready for payment.</p>
+        @endforelse
+    </div>
+</section>
+
 <form id="pos-form" method="POST" action="{{ route('pos.store') }}" class="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.8fr)]">
     @csrf
-    @if ($appointment)<input type="hidden" name="appointment_id" value="{{ $appointment->id }}">@endif
+    <input id="pos-appointment-id" type="hidden" name="appointment_id" value="{{ old('appointment_id', $appointment?->id) }}">
     <div class="min-w-0 space-y-5">
         <section class="rounded-xl border border-maroon/10 bg-white p-4 shadow-sm sm:p-5">
             <h2 class="mb-4 text-base font-semibold text-ink">Transaction Details</h2>
@@ -29,6 +45,7 @@
                         <div class="rounded-lg border border-maroon/15 bg-cream/50 px-3 py-2.5 text-sm">{{ $appointment->customer->customer_name }} <span class="text-ink/55">{{ $appointment->customer->contact_number }}</span></div>
                     @else
                         <div id="existing-customer"><select id="customer_id" name="customer_id" class="h-11 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm"><option value="">Select customer</option>@foreach ($customers as $customer)<option value="{{ $customer->id }}" @selected(old('customer_id') == $customer->id)>{{ $customer->customer_name }}{{ $customer->contact_number ? ' · '.$customer->contact_number : '' }}</option>@endforeach</select></div>
+                        <div id="appointment-selection" class="mt-2 hidden"><label for="customer-appointment" class="mb-1 block text-xs font-medium text-ink/70">Choose appointment</label><select id="customer-appointment" class="h-11 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm"><option value="">Select an appointment</option></select></div>
                         <div id="new-customer" class="mt-2 hidden space-y-2"><input name="new_customer_name" value="{{ old('new_customer_name') }}" placeholder="Customer name" class="h-11 w-full rounded-lg border border-maroon/15 px-3 text-sm"><input name="new_customer_contact" value="{{ old('new_customer_contact') }}" placeholder="Contact number" class="h-11 w-full rounded-lg border border-maroon/15 px-3 text-sm"></div>
                         <label class="mt-2 inline-flex items-center gap-2 text-xs text-ink/70"><input id="new-customer-toggle" type="checkbox" @checked(old('new_customer_name')) class="rounded border-maroon/30 text-maroon"> Add a new customer</label>
                     @endif
@@ -45,7 +62,7 @@
                     <div class="grid gap-3 sm:grid-cols-2">
                         <label class="text-xs font-medium text-ink/70">Service
                             <select name="lines[0][service_id]" class="line-service mt-1 h-11 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm" @if($appointment) disabled @endif>
-                                <option value="">Select service</option>@foreach ($services as $service)<option value="{{ $service->id }}" data-name="{{ $service->service_name }}" data-duration="{{ $service->duration }}" data-price="{{ $appointment && $appointment->service_id === $service->id ? $appointment->reserved_price : ($service->current_price ?? '') }}" data-offered="{{ $service->current_price !== null ? '1' : '0' }}" @selected($appointment?->service_id === $service->id || old('lines.0.service_id') == $service->id) @disabled($service->current_price === null && ! $appointment)>{{ $service->service_name }} · {{ $service->duration }} min · {{ $service->current_price === null ? 'Not offered now' : '₱'.number_format($service->current_price, 2) }}</option>@endforeach
+                                <option value="">Select service</option>@foreach ($services as $service)<option value="{{ $service->id }}" data-name="{{ $service->service_name }}" data-duration="{{ $service->duration }}" data-price="{{ $appointment && $appointment->service_id === $service->id ? $appointment->reserved_price : ($service->current_price ?? '') }}" data-default-price="{{ $appointment && $appointment->service_id === $service->id ? $appointment->reserved_price : ($service->current_price ?? '') }}" data-offered="{{ $service->current_price !== null ? '1' : '0' }}" @selected($appointment?->service_id === $service->id || old('lines.0.service_id') == $service->id) @disabled($service->current_price === null && ! $appointment)>{{ $service->service_name }} · {{ $service->duration }} min · {{ $service->current_price === null ? 'Not offered now' : '₱'.number_format($service->current_price, 2) }}</option>@endforeach
                             </select>
                             @if($appointment)<input type="hidden" name="lines[0][service_id]" value="{{ $appointment->service_id }}">@endif
                         </label>
@@ -77,6 +94,11 @@
     const summary = document.getElementById('summary-lines');
     const paymentMethod = document.getElementById('payment-method');
     const amountPaid = document.getElementById('amount-paid');
+    const appointmentIdInput = document.getElementById('pos-appointment-id');
+    const customerSelect = document.getElementById('customer_id');
+    const appointmentSelection = document.getElementById('appointment-selection');
+    const customerAppointmentSelect = document.getElementById('customer-appointment');
+    const posAppointments = @json($posAppointments);
     const includedCombo = 'Combo (Swedish Massage + 1 Add-on)';
     let nextIndex = 1;
     const money = value => '₱' + Number(value || 0).toLocaleString('en-PH', {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -101,8 +123,83 @@
         nextIndex = oldLines.length;
     }
 
+    function setAppointmentField(line, key, selector, value) {
+        const control = line.querySelector(selector);
+        control.value = String(value);
+        control.disabled = true;
+        let hidden = line.querySelector(`[data-pos-appointment-field="${key}"]`);
+        if (!hidden) {
+            hidden = document.createElement('input');
+            hidden.type = 'hidden';
+            hidden.name = control.name;
+            hidden.dataset.posAppointmentField = key;
+            line.append(hidden);
+        }
+        hidden.value = String(value);
+    }
+
+    function clearAppointmentSelection() {
+        if (!appointmentIdInput.value) {
+            return;
+        }
+
+        appointmentIdInput.value = '';
+        const line = lines.querySelector('.pos-line');
+        const serviceSelect = line.querySelector('.line-service');
+        const service = selectedOption(serviceSelect);
+        if (service) {
+            service.dataset.price = service.dataset.defaultPrice ?? service.dataset.price ?? '';
+            service.disabled = service.dataset.offered !== '1';
+        }
+        line.querySelector('.line-service').disabled = false;
+        line.querySelector('.line-service').value = '';
+        line.querySelector('.line-therapist').disabled = false;
+        line.querySelector('.line-therapist').value = '';
+        line.querySelectorAll('[data-pos-appointment-field]').forEach(field => field.remove());
+        line.querySelectorAll('.line-addon').forEach(box => box.checked = false);
+        line.querySelector('.remove-line')?.classList.remove('hidden');
+        document.getElementById('add-line').disabled = false;
+        document.getElementById('add-line').classList.remove('opacity-50');
+        update();
+    }
+
+    function applyAppointment(appointment) {
+        if (appointmentIdInput.value) {
+            clearAppointmentSelection();
+        }
+
+        const lineElements = [...lines.querySelectorAll('.pos-line')];
+        lineElements.slice(1).forEach(line => line.remove());
+        const line = lines.querySelector('.pos-line');
+        const serviceSelect = line.querySelector('.line-service');
+        const service = [...serviceSelect.options].find(option => option.value === String(appointment.service_id));
+        const therapistSelect = line.querySelector('.line-therapist');
+        const therapist = [...therapistSelect.options].find(option => option.value === String(appointment.therapist_id));
+
+        if (!service || !therapist) {
+            throw new Error('The selected appointment service or therapist is not available in POS.');
+        }
+
+        if (service.dataset.defaultPrice === undefined) {
+            service.dataset.defaultPrice = service.dataset.price ?? '';
+        }
+        service.dataset.price = String(appointment.reserved_price);
+        service.disabled = false;
+        line.querySelectorAll('.line-addon').forEach(box => {
+            box.checked = appointment.addon_ids.map(String).includes(box.value);
+        });
+        setAppointmentField(line, 'service', '.line-service', appointment.service_id);
+        setAppointmentField(line, 'therapist', '.line-therapist', appointment.therapist_id);
+        appointmentIdInput.value = String(appointment.id);
+        line.querySelector('.remove-line')?.classList.add('hidden');
+        document.getElementById('add-line').disabled = true;
+        document.getElementById('add-line').classList.add('opacity-50');
+        update();
+    }
+
     function update() {
         let total = 0;
+        let incompleteCombo = false;
         const rows = [];
         lines.querySelectorAll('.pos-line').forEach((line, index) => {
             line.querySelector('.line-heading').textContent = 'Service ' + (index + 1);
@@ -120,6 +217,12 @@
                 return `<div class="flex justify-between pl-3 text-xs text-ink/60"><span>${box.dataset.addonName}${included ? ' · Included' : ''}</span><span>${money(addonPrice)}</span></div>`;
             }).join('');
             if (name) {
+                if (combo && selectedAddons.length === 0) {
+                    incompleteCombo = true;
+                    rows.push(`<div class="border-b border-maroon/10 pb-3"><p class="font-medium">${name}</p><p class="mt-1 text-xs text-red-700">Select at least one add-on before calculating the Combo price.</p></div>`);
+                    return;
+                }
+
                 const lineTotal = price + addonsTotal;
                 total += lineTotal;
                 rows.push(`<div class="border-b border-maroon/10 pb-3"><div class="flex justify-between font-medium"><span>${name}</span><span>${money(price)}</span></div><p class="mt-1 text-xs text-ink/55">${service.dataset.duration} min${combo ? ' · 1 add-on included' : ''}</p>${addonRows}<div class="mt-1 flex justify-between text-xs font-semibold"><span>Line total</span><span>${money(lineTotal)}</span></div></div>`);
@@ -144,7 +247,7 @@
         warning.textContent = paymentMethod.value === 'ecash' && exactRequired ? 'E-cash amount paid must equal the total.' : 'Amount paid is less than the total.';
         warning.classList.toggle('hidden', !(short || exactRequired));
         document.getElementById('change-display').textContent = money(paymentMethod.value === 'cash' ? Math.max(0, paid - total) : 0);
-        document.getElementById('process-payment').disabled = total <= 0 || short || exactRequired;
+        document.getElementById('process-payment').disabled = total <= 0 || short || exactRequired || incompleteCombo;
     }
 
     document.getElementById('add-line')?.addEventListener('click', () => {
@@ -166,7 +269,63 @@
     lines.addEventListener('change', update);
     paymentMethod.addEventListener('change', update);
     amountPaid.addEventListener('input', update);
+    if (customerSelect) {
+        const appointmentsByCustomer = new Map();
+        const resetAppointmentPicker = () => {
+            customerAppointmentSelect.replaceChildren(new Option('Select an appointment', ''));
+            customerAppointmentSelect.required = false;
+            appointmentSelection.classList.add('hidden');
+        };
+        posAppointments.forEach(appointment => {
+            const appointments = appointmentsByCustomer.get(String(appointment.customer_id)) || [];
+            appointments.push(appointment);
+            appointmentsByCustomer.set(String(appointment.customer_id), appointments);
+        });
+
+        customerSelect.addEventListener('change', () => {
+            clearAppointmentSelection();
+            resetAppointmentPicker();
+            const appointments = appointmentsByCustomer.get(customerSelect.value) || [];
+            appointmentSelection.classList.toggle('hidden', appointments.length < 2);
+            customerAppointmentSelect.required = appointments.length > 1;
+            appointments.forEach(appointment => {
+                const option = new Option(
+                    `${appointment.service_name} — ${appointment.appointment_date} ${appointment.appointment_time} · ${appointment.therapist_name}`,
+                    String(appointment.id),
+                );
+                customerAppointmentSelect.append(option);
+            });
+
+            if (appointments.length === 1) {
+                applyAppointment(appointments[0]);
+            }
+        });
+
+        customerAppointmentSelect.addEventListener('change', () => {
+            const appointment = posAppointments.find(item => String(item.id) === customerAppointmentSelect.value);
+            if (appointment) {
+                applyAppointment(appointment);
+            }
+        });
+
+        @if (! $appointment)
+            const restoredAppointment = posAppointments.find(item => String(item.id) === appointmentIdInput.value);
+            if (restoredAppointment) {
+                applyAppointment(restoredAppointment);
+            }
+        @endif
+    }
     document.getElementById('new-customer-toggle')?.addEventListener('change', event => {
+        if (event.target.checked) {
+            clearAppointmentSelection();
+            if (customerSelect) {
+                customerSelect.value = '';
+                customerSelect.disabled = true;
+                customerAppointmentSelect.replaceChildren(new Option('Select an appointment', ''));
+                customerAppointmentSelect.required = false;
+                appointmentSelection.classList.add('hidden');
+            }
+        }
         document.getElementById('new-customer').classList.toggle('hidden', !event.target.checked);
         document.getElementById('existing-customer').classList.toggle('hidden', event.target.checked);
         const select = document.getElementById('customer_id');

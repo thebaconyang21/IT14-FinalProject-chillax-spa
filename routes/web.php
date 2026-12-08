@@ -33,6 +33,7 @@ Route::middleware(['auth', 'role:admin,cashier'])->group(function (): void {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/appointments', [AppointmentController::class, 'index'])->name('appointments');
     Route::get('/appointments/available-therapists', [AppointmentController::class, 'availableTherapists'])->name('appointments.available-therapists');
+    Route::get('/appointments/therapist-availability', [AppointmentController::class, 'therapistAvailability'])->name('appointments.therapist-availability');
     Route::post('/appointments', [AppointmentController::class, 'store'])->name('appointments.store');
     Route::get('/appointments/{appointment}', [AppointmentController::class, 'show'])->name('appointments.show');
     Route::put('/appointments/{appointment}', [AppointmentController::class, 'update'])->name('appointments.update');

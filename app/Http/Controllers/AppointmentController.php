@@ -9,6 +9,7 @@ use App\Models\Service;
 use App\Models\Therapist;
 use App\Services\AppointmentScheduler;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -378,6 +379,51 @@ class AppointmentController extends Controller
                 'id' => $therapist->id,
                 'name' => $therapist->therapist_name,
             ])->values()
+        );
+    }
+
+    public function therapistAvailability(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'service_id' => ['required', 'integer', 'exists:services,id'],
+            'appointment_date' => ['required', 'date_format:Y-m-d'],
+            'appointment_time' => ['required', 'date_format:H:i'],
+        ]);
+        $service = Service::query()->active()->findOrFail($validated['service_id']);
+        $date = $validated['appointment_date'];
+        $start = Carbon::parse($date.' '.$validated['appointment_time']);
+        $end = $this->scheduler->endTime($service, $date, $validated['appointment_time']);
+        $labels = [
+            'free' => 'Free',
+            'booked' => 'Booked',
+            'unavailable' => 'Unavailable',
+        ];
+        $therapists = Therapist::query()
+            ->active()
+            ->with([
+                'schedules' => static function (HasMany $query) use ($date): void {
+                    $query->whereDate('schedule_date', $date);
+                },
+                'appointments' => static function (HasMany $query) use ($date): void {
+                    $query->whereDate('appointment_date', $date)
+                        ->where('appointment_status', '!=', 'cancelled')
+                        ->with('service');
+                },
+            ])
+            ->orderBy('therapist_name')
+            ->get();
+
+        return response()->json(
+            $therapists->map(function (Therapist $therapist) use ($date, $start, $end, $labels): array {
+                $status = $this->scheduler->availabilityStatus($therapist, $date, $start, $end);
+
+                return [
+                    'id' => $therapist->id,
+                    'name' => $therapist->therapist_name,
+                    'status' => $status,
+                    'status_label' => $labels[$status],
+                ];
+            })->values()
         );
     }
 

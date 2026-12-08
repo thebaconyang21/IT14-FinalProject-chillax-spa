@@ -42,6 +42,76 @@ class PointOfSaleTest extends TestCase
             ->assertSee('Print Receipt');
     }
 
+    public function test_combo_checkout_requires_an_addon_before_pricing(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-30 12:00:00', 'Asia/Manila'));
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Combo Customer']);
+        $combo = Service::create([
+            'service_name' => 'Combo (Swedish Massage + 1 Add-on)',
+            'duration' => 60,
+            'happy_hour_price' => 400,
+        ]);
+        $therapist = Therapist::create(['therapist_name' => 'Combo Therapist']);
+
+        $this->actingAs($cashier)
+            ->from(route('pos'))
+            ->post(route('pos.store'), [
+                'customer_id' => $customer->id,
+                'payment_method' => 'cash',
+                'amount_paid' => 400,
+                'lines' => [[
+                    'service_id' => $combo->id,
+                    'therapist_id' => $therapist->id,
+                ]],
+            ])
+            ->assertRedirect(route('pos'))
+            ->assertSessionHasErrors([
+                'lines' => 'Select at least one add-on for the combo service.',
+            ]);
+
+        $this->assertDatabaseCount('transactions', 0);
+    }
+
+    public function test_pos_exposes_ready_appointment_details_for_customer_selection(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Appointment Customer']);
+        $service = Service::create([
+            'service_name' => 'Reserved Massage',
+            'duration' => 60,
+            'regular_price' => 500,
+        ]);
+        $therapist = Therapist::create(['therapist_name' => 'Reserved Therapist']);
+        $addon = Addon::create(['addon_name' => 'Hot Stone', 'price' => 100]);
+        $appointment = Appointment::create([
+            'customer_id' => $customer->id,
+            'therapist_id' => $therapist->id,
+            'service_id' => $service->id,
+            'user_id' => $cashier->id,
+            'appointment_date' => '2026-11-30',
+            'appointment_time' => '12:00:00',
+            'reserved_price' => 450,
+            'appointment_status' => 'in_service',
+        ]);
+        $appointment->addons()->attach($addon);
+
+        $response = $this->actingAs($cashier)->get(route('pos'))->assertOk();
+
+        $this->assertSame([
+            'id' => $appointment->id,
+            'customer_id' => $customer->id,
+            'service_id' => $service->id,
+            'service_name' => 'Reserved Massage',
+            'therapist_id' => $therapist->id,
+            'therapist_name' => 'Reserved Therapist',
+            'appointment_date' => '2026-11-30',
+            'appointment_time' => '12:00',
+            'reserved_price' => 450.0,
+            'addon_ids' => [$addon->id],
+        ], $response->viewData('posAppointments')->first());
+    }
+
     public function test_appointment_checkout_uses_reserved_price_and_completes_the_appointment(): void
     {
         $cashier = User::factory()->create(['role' => 'cashier']);
@@ -64,6 +134,11 @@ class PointOfSaleTest extends TestCase
             'reserved_price' => 500,
             'appointment_status' => 'arrived',
         ]);
+
+        $this->actingAs($cashier)
+            ->get(route('pos'))
+            ->assertOk()
+            ->assertSee('data-pos-appointment="'.$appointment->id.'"', false);
 
         $response = $this->actingAs($cashier)->post(route('pos.store'), [
             'appointment_id' => $appointment->id,
@@ -116,6 +191,11 @@ class PointOfSaleTest extends TestCase
             ->assertSee($transaction->receipt_number)
             ->assertSee('Aromatherapy')
             ->assertSee('Change');
+
+        $this->actingAs($cashier)
+            ->get(route('pos'))
+            ->assertOk()
+            ->assertDontSee('data-pos-appointment="'.$appointment->id.'"', false);
     }
 
     public function test_cash_checkout_rejects_an_amount_below_the_total(): void

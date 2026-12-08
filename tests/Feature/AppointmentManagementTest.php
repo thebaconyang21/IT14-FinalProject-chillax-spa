@@ -604,6 +604,46 @@ class AppointmentManagementTest extends TestCase
             ->assertExactJson([['id' => $therapist->id, 'name' => $therapist->therapist_name]]);
     }
 
+    public function test_therapist_availability_checker_returns_booked_free_and_unavailable_statuses(): void
+    {
+        $this->travelTo('2026-11-27 09:00:00');
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Availability Customer']);
+        $service = $this->createService();
+        $booked = $this->createTherapist(['therapist_name' => 'A Booked Therapist']);
+        $free = $this->createTherapist(['therapist_name' => 'B Free Therapist']);
+        $unavailable = $this->createTherapist(['therapist_name' => 'C Unavailable Therapist']);
+        $this->createSchedule($booked, '2026-11-28');
+        $this->createSchedule($free, '2026-11-28');
+        $this->createAppointment($customer, $booked, $service, $cashier, '2026-11-28', '11:00:00', 'pending');
+
+        $this->actingAs($cashier)->getJson(route('appointments.therapist-availability', [
+            'service_id' => $service->id,
+            'appointment_date' => '2026-11-28',
+            'appointment_time' => '11:30',
+        ]))->assertOk()
+            ->assertExactJson([
+                [
+                    'id' => $booked->id,
+                    'name' => 'A Booked Therapist',
+                    'status' => 'booked',
+                    'status_label' => 'Booked',
+                ],
+                [
+                    'id' => $free->id,
+                    'name' => 'B Free Therapist',
+                    'status' => 'free',
+                    'status_label' => 'Free',
+                ],
+                [
+                    'id' => $unavailable->id,
+                    'name' => 'C Unavailable Therapist',
+                    'status' => 'unavailable',
+                    'status_label' => 'Unavailable',
+                ],
+            ]);
+    }
+
     public function test_advance_appointments_default_to_advance_and_store_unique_addons(): void
     {
         $this->travelTo('2026-11-27 09:00:00');

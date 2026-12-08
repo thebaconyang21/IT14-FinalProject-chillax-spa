@@ -14,7 +14,6 @@ class AddonSeeder extends Seeder
     {
         foreach ([
             ['addon_name' => 'Ventosa', 'price' => 150],
-            ['addon_name' => 'Hot Stone', 'price' => 150],
             ['addon_name' => 'Ear Candle', 'price' => 150],
             ['addon_name' => '30 Minutes Massage', 'price' => 200],
         ] as $addon) {

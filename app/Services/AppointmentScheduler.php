@@ -40,6 +40,36 @@ class AppointmentScheduler
         ?int $ignoreAppointmentId = null,
     ): bool {
         $date = Carbon::parse($date)->toDateString();
+        if (! $this->fitsSchedule($therapist, $date, $start, $end)) {
+            return false;
+        }
+
+        return ! $this->hasAppointmentOverlap($therapist, $date, $start, $end, $ignoreAppointmentId);
+    }
+
+    public function availabilityStatus(
+        Therapist $therapist,
+        string $date,
+        Carbon $start,
+        Carbon $end,
+        ?int $ignoreAppointmentId = null,
+    ): string {
+        $date = Carbon::parse($date)->toDateString();
+
+        if ($this->hasAppointmentOverlap($therapist, $date, $start, $end, $ignoreAppointmentId)) {
+            return 'booked';
+        }
+
+        if (! $this->fitsSchedule($therapist, $date, $start, $end)
+            || ($date === now()->toDateString() && $therapist->availability_status === 'off_duty')) {
+            return 'unavailable';
+        }
+
+        return 'free';
+    }
+
+    private function fitsSchedule(Therapist $therapist, string $date, Carbon $start, Carbon $end): bool
+    {
         $schedules = $therapist->relationLoaded('schedules')
             ? $therapist->schedules
             : $therapist->schedules()->whereDate('schedule_date', $date)->get();
@@ -54,10 +84,16 @@ class AppointmentScheduler
             return $scheduleStart->lte($start) && $scheduleEnd->gte($end);
         });
 
-        if (! $fitsSchedule) {
-            return false;
-        }
+        return $fitsSchedule;
+    }
 
+    private function hasAppointmentOverlap(
+        Therapist $therapist,
+        string $date,
+        Carbon $start,
+        Carbon $end,
+        ?int $ignoreAppointmentId,
+    ): bool {
         if ($therapist->relationLoaded('appointments')) {
             $appointments = $therapist->appointments;
             $appointments->loadMissing('service');
@@ -82,11 +118,11 @@ class AppointmentScheduler
             $existingEnd = $existingStart->copy()->addMinutes($duration);
 
             if ($existingStart->lt($end) && $existingEnd->gt($start)) {
-                return false;
+                return true;
             }
         }
 
-        return true;
+        return false;
     }
 
     /**

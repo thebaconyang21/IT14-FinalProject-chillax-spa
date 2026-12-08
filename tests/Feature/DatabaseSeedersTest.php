@@ -106,7 +106,34 @@ class DatabaseSeedersTest extends TestCase
             'username' => 'cashier',
             'role' => 'cashier',
         ]);
-        $this->assertDatabaseHas('services', ['service_name' => 'Swedish Massage']);
+        $this->assertDatabaseHas('services', [
+            'service_name' => 'Swedish Massage',
+            'duration' => 60,
+            'happy_hour_price' => 300,
+            'regular_price' => 350,
+        ]);
+        $this->assertDatabaseHas('services', [
+            'service_name' => 'Therapeutic Massage',
+            'duration' => 90,
+            'happy_hour_price' => null,
+            'regular_price' => 500,
+        ]);
+        $this->assertDatabaseHas('services', [
+            'service_name' => 'Foot Massage',
+            'duration' => 60,
+            'happy_hour_price' => null,
+            'regular_price' => 400,
+        ]);
+        $this->assertDatabaseHas('services', [
+            'service_name' => 'Combo (Swedish Massage + 1 Add-on)',
+            'duration' => 60,
+            'happy_hour_price' => 400,
+            'regular_price' => null,
+        ]);
+        $this->assertDatabaseHas('addons', ['addon_name' => 'Ventosa', 'price' => 150]);
+        $this->assertDatabaseHas('addons', ['addon_name' => 'Ear Candle', 'price' => 150]);
+        $this->assertDatabaseHas('addons', ['addon_name' => '30 Minutes Massage', 'price' => 200]);
+        $this->assertDatabaseMissing('addons', ['addon_name' => 'Hot Stone']);
         $this->assertDatabaseHas('customers', ['customer_name' => 'Maria Santos']);
         $this->assertSame(2, User::query()->count());
     }

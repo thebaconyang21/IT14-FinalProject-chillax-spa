@@ -56,12 +56,24 @@ class PosController extends Controller
         $now = Carbon::now('Asia/Manila');
         $happyStart = (string) config('spa.happy_hour.start');
         $happyEnd = (string) config('spa.happy_hour.end');
+        $readyAppointments = Appointment::query()
+            ->whereIn('appointment_status', ['arrived', 'in_service'])
+            ->whereDoesntHave('transaction')
+            ->with(['customer', 'service', 'therapist', 'addons:id'])
+            ->orderBy('appointment_date')
+            ->orderBy('appointment_time')
+            ->get();
         $services = Service::query()
             ->active()
-            ->when(
-                $appointment !== null,
-                fn (Builder $query): Builder => $query->orWhereKey($appointment->service_id),
-            )
+            ->when($appointment !== null || $readyAppointments->isNotEmpty(), function (Builder $query) use ($appointment, $readyAppointments): void {
+                if ($appointment !== null) {
+                    $query->orWhereKey($appointment->service_id);
+                }
+
+                if ($readyAppointments->isNotEmpty()) {
+                    $query->orWhereIn('id', $readyAppointments->pluck('service_id'));
+                }
+            })
             ->orderBy('service_name')
             ->get()
             ->map(function (Service $service) use ($scheduler, $now): Service {
@@ -69,13 +81,47 @@ class PosController extends Controller
 
                 return $service;
             });
+        $posAppointments = $readyAppointments->map(fn (Appointment $readyAppointment): array => [
+            'id' => $readyAppointment->id,
+            'customer_id' => $readyAppointment->customer_id,
+            'service_id' => $readyAppointment->service_id,
+            'service_name' => $readyAppointment->service->service_name,
+            'therapist_id' => $readyAppointment->therapist_id,
+            'therapist_name' => $readyAppointment->therapist->therapist_name,
+            'appointment_date' => $readyAppointment->appointment_date,
+            'appointment_time' => substr($readyAppointment->appointment_time, 0, 5),
+            'reserved_price' => (float) $readyAppointment->reserved_price,
+            'addon_ids' => $readyAppointment->addons->modelKeys(),
+        ])->values();
 
         return view('pos', [
             'customers' => Customer::query()->orderBy('customer_name')->get(),
             'services' => $services,
-            'addons' => Addon::query()->active()->orderBy('addon_name')->get(),
-            'therapists' => Therapist::query()->active()->where('availability_status', 'available')->orderBy('therapist_name')->get(),
+            'addons' => Addon::query()
+                ->where(function (Builder $query) use ($readyAppointments): void {
+                    $query->active();
+
+                    if ($readyAppointments->isNotEmpty()) {
+                        $query->orWhereIn('id', $readyAppointments->flatMap(
+                            fn (Appointment $readyAppointment) => $readyAppointment->addons->modelKeys(),
+                        )->unique());
+                    }
+                })
+                ->orderBy('addon_name')
+                ->get(),
+            'therapists' => Therapist::query()
+                ->where(function (Builder $query) use ($readyAppointments): void {
+                    $query->active()->where('availability_status', 'available');
+
+                    if ($readyAppointments->isNotEmpty()) {
+                        $query->orWhereIn('id', $readyAppointments->pluck('therapist_id'));
+                    }
+                })
+                ->orderBy('therapist_name')
+                ->get(),
             'appointment' => $appointment,
+            'readyAppointments' => $readyAppointments,
+            'posAppointments' => $posAppointments,
             'happyHourActive' => $scheduler->isHappyHour($now->toDateString(), $now->format('H:i')),
             'happyHourStart' => Carbon::createFromFormat('H:i', $happyStart, 'Asia/Manila')->format('g:i A'),
             'happyHourEnd' => Carbon::createFromFormat('H:i', $happyEnd, 'Asia/Manila')->format('g:i A'),

@@ -50,6 +50,17 @@ class UserManagementTest extends TestCase
             ->assertDontSee('Jane Dela Cruz');
     }
 
+    public function test_user_modal_includes_password_visibility_control(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->get(route('users'))
+            ->assertOk()
+            ->assertSee('id="toggle-password-visibility"', false)
+            ->assertSee('aria-controls="password confirm-password"', false);
+    }
+
     public function test_admin_can_create_update_and_deactivate_a_user_and_password_is_hashed_once(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'username' => 'root_admin']);
@@ -106,7 +117,8 @@ class UserManagementTest extends TestCase
 
     public function test_store_validation_rejects_invalid_username_and_unconfirmed_password(): void
     {
-        $response = $this->actingAs(User::factory()->create(['role' => 'admin']))
+        $response = $this->followingRedirects()
+            ->actingAs(User::factory()->create(['role' => 'admin']))
             ->from(route('users'))
             ->post(route('users.store'), [
                 'name' => 'Invalid Staff',
@@ -116,8 +128,10 @@ class UserManagementTest extends TestCase
                 'role' => 'cashier',
             ]);
 
-        $response->assertRedirect(route('users'))
-            ->assertSessionHasErrors(['username', 'password']);
+        $response->assertOk()
+            ->assertViewIs('users')
+            ->assertSee('id="user-modal-errors"', false)
+            ->assertSee('Please correct the following errors:');
 
         $this->assertDatabaseMissing('users', ['name' => 'Invalid Staff']);
     }
