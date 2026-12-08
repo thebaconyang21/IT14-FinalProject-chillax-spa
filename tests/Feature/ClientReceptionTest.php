@@ -186,7 +186,9 @@ class ClientReceptionTest extends TestCase
             ->assertOk()
             ->assertSee('Client Reception')
             ->assertSee('Walk-In')
-            ->assertSee('Appointment');
+            ->assertSee('Appointment')
+            ->assertSee('Therapist Availability Checker')
+            ->assertSee('id="availability-checker-form"', false);
     }
 
     public function test_customer_search_returns_at_most_five_saved_matches(): void

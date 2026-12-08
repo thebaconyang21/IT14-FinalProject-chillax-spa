@@ -16,16 +16,7 @@
         </div>
     @endif
 
-    @if ($errors->any())
-        <div role="alert" class="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-            <p class="font-semibold">Please correct the following errors:</p>
-            <ul class="mt-2 list-inside list-disc">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
+
 
     <div class="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
@@ -162,6 +153,16 @@
             <form id="user-form" method="POST" action="{{ route('users.store') }}" class="space-y-4 p-5 sm:p-6">
                 @csrf
                 @method('PUT')
+                <div id="user-modal-errors" role="alert" class="{{ $errors->any() ? '' : 'hidden' }} rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                    @if ($errors->any())
+                        <p class="font-semibold">Please correct the following errors:</p>
+                        <ul class="mt-2 list-inside list-disc">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </div>
                 <input id="user-id" name="user_id" type="hidden" value="{{ old('user_id') }}">
                 <div>
                     <label for="full-name" class="mb-1.5 block text-sm font-medium text-ink">Full Name</label>
@@ -174,7 +175,10 @@
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
                         <label for="password" class="mb-1.5 block text-sm font-medium text-ink">Password</label>
-                        <input id="password" name="password" type="password" autocomplete="new-password" class="h-11 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink outline-none focus:border-gold focus:ring-2 focus:ring-gold/25">
+                        <div class="flex gap-2">
+                            <input id="password" name="password" type="password" autocomplete="new-password" class="h-11 min-w-0 flex-1 rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink outline-none focus:border-gold focus:ring-2 focus:ring-gold/25">
+                            <button id="toggle-password-visibility" type="button" aria-controls="password confirm-password" aria-pressed="false" aria-label="Show passwords" class="rounded-lg border border-maroon/15 px-3 text-xs font-medium text-maroon">Show</button>
+                        </div>
                     </div>
                     <div>
                         <label for="confirm-password" class="mb-1.5 block text-sm font-medium text-ink">Confirm Password</label>
@@ -227,6 +231,15 @@
             modal.setAttribute('aria-hidden', String(!isOpen));
         }
 
+        function setPasswordsVisible(isVisible) {
+            document.getElementById('password').type = isVisible ? 'text' : 'password';
+            document.getElementById('confirm-password').type = isVisible ? 'text' : 'password';
+            const toggle = document.getElementById('toggle-password-visibility');
+            toggle.setAttribute('aria-pressed', String(isVisible));
+            toggle.setAttribute('aria-label', isVisible ? 'Hide passwords' : 'Show passwords');
+            toggle.textContent = isVisible ? 'Hide' : 'Show';
+        }
+
         function setMethodOverride(form, method) {
             let methodInput = form.querySelector('input[name="_method"]');
 
@@ -271,6 +284,8 @@
 
         function openUserModal(user = null) {
             userForm.reset();
+            document.getElementById('user-modal-errors').classList.add('hidden');
+            setPasswordsVisible(false);
             const isEditing = Boolean(user);
             const isCurrentUser = isEditing && String(user.id) === String(currentUserId);
             document.getElementById('user-modal-title').textContent = isEditing ? 'Edit User' : 'Add User';
@@ -296,6 +311,9 @@
         document.getElementById('password').addEventListener('input', (event) => {
             document.getElementById('confirm-password').required =
                 !document.getElementById('user-id').value || event.target.value.length > 0;
+        });
+        document.getElementById('toggle-password-visibility').addEventListener('click', (event) => {
+            setPasswordsVisible(event.currentTarget.getAttribute('aria-pressed') !== 'true');
         });
 
         document.getElementById('add-user-button').addEventListener('click', () => openUserModal());
@@ -364,6 +382,7 @@
             document.getElementById('full-name').value = @js(old('name', ''));
             document.getElementById('username').value = @js(old('username', ''));
             document.getElementById('user-role').value = @js(old('role', 'cashier'));
+            document.getElementById('user-modal-errors').classList.remove('hidden');
         @endif
     </script>
 @endsection
