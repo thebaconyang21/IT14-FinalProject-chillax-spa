@@ -46,6 +46,45 @@ class DatabaseSeedersTest extends TestCase
         $this->assertDatabaseCount('users', 2);
         $this->assertDatabaseCount('services', 4);
         $this->assertDatabaseCount('addons', 4);
+        $this->assertDatabaseCount('therapists', 8);
+        $this->assertDatabaseCount('therapist_schedules', 96);
+        $this->assertDatabaseCount('customers', 0);
+    }
+
+    public function test_default_seeder_skips_demo_therapists_and_schedules_in_production(): void
+    {
+        Config::set('seeding.initial_accounts', [
+            'admin' => [
+                'name' => 'Production Admin',
+                'username' => 'production-admin',
+                'email' => 'admin@example.test',
+                'password' => 'secure-admin-password',
+            ],
+            'cashier' => [
+                'name' => 'Production Cashier',
+                'username' => 'production-cashier',
+                'email' => 'cashier@example.test',
+                'password' => 'secure-cashier-password',
+            ],
+        ]);
+
+        $originalEnvironment = $this->app['env'];
+        $this->app['env'] = 'production';
+
+        try {
+            $this->artisan('db:seed', [
+                '--class' => DatabaseSeeder::class,
+                '--force' => true,
+            ])->assertSuccessful();
+        } finally {
+            $this->app['env'] = $originalEnvironment;
+        }
+
+        $this->assertDatabaseCount('users', 2);
+        $this->assertDatabaseCount('services', 4);
+        $this->assertDatabaseCount('addons', 4);
+        $this->assertDatabaseCount('therapists', 0);
+        $this->assertDatabaseCount('therapist_schedules', 0);
         $this->assertDatabaseCount('customers', 0);
     }
 
