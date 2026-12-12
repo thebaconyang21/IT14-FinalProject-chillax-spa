@@ -243,7 +243,7 @@ class CustomerImportTest extends TestCase
 
         $this->actingAs($admin)->post(route('customers.import'), ['file' => $file])
             ->assertRedirect(route('customers'))
-            ->assertSessionHas('error', 'The CSV header must include customer_name and contact_number.');
+            ->assertSessionHas('error', 'The file header must include customer_name and contact_number.');
 
         $this->assertDatabaseCount('customers', 0);
     }
@@ -255,7 +255,7 @@ class CustomerImportTest extends TestCase
 
         $this->actingAs($cashier)->get(route('customers'))
             ->assertOk()
-            ->assertDontSee('Import CSV');
+            ->assertDontSee('Import CSV / Excel');
         $this->get(route('customers.import.form'))->assertForbidden();
         $this->post(route('customers.import'), ['file' => $file])->assertForbidden();
         $this->get(route('customers.import.template'))->assertForbidden();
@@ -263,19 +263,135 @@ class CustomerImportTest extends TestCase
         $this->assertDatabaseCount('customers', 0);
     }
 
-    public function test_import_rejects_a_non_csv_or_txt_upload_with_a_clear_error(): void
+    public function test_import_rejects_an_unsupported_file_extension_with_a_clear_error(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
         Storage::fake('local');
-        $file = UploadedFile::fake()->createWithContent('customers.pdf', 'not a CSV file');
+        $file = UploadedFile::fake()->createWithContent('customers.pdf', "%PDF-1.4\nnot a spreadsheet");
 
         $this->actingAs($admin)->from(route('customers'))->post(route('customers.import'), ['file' => $file])
             ->assertRedirect(route('customers'))
             ->assertSessionHasErrors([
-                'file' => 'The customer import must be a CSV or TXT file.',
+                'file' => 'The customer import must be a CSV, TXT, or Excel (.xlsx, .xls) file.',
             ]);
 
         $this->assertDatabaseCount('customers', 0);
+    }
+
+    public function test_import_rejects_a_spoofed_xlsx_upload_with_non_spreadsheet_content(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        Storage::fake('local');
+        $file = UploadedFile::fake()->createWithContent('customers.xlsx', "%PDF-1.4\nspoofed content");
+
+        $this->actingAs($admin)->from(route('customers'))->post(route('customers.import'), ['file' => $file])
+            ->assertRedirect(route('customers'))
+            ->assertSessionHasErrors([
+                'file' => 'The customer import must be a CSV, TXT, or Excel (.xlsx, .xls) file.',
+            ]);
+
+        $this->assertDatabaseCount('customers', 0);
+    }
+
+    public function test_admin_imports_customers_from_an_xlsx_workbook(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $file = $this->xlsxFile([
+            ['customer_name', 'contact_number'],
+            ['Maria Santos', '0917-123-4567'],
+            ['', ''],
+            ['Ana Reyes', '+639181234567'],
+            ['Invalid Row', '12345'],
+        ]);
+
+        $this->actingAs($admin)->post(route('customers.import'), ['file' => $file])
+            ->assertRedirect(route('customers'))
+            ->assertSessionHas('import_result', [
+                'imported' => 2,
+                'rejected' => [[
+                    'row' => 5,
+                    'name' => 'Invalid Row',
+                    'contact' => '12345',
+                    'reason' => 'Invalid phone number format',
+                ]],
+                'total' => 3,
+            ]);
+
+        $this->assertDatabaseCount('customers', 2);
+        $this->assertDatabaseHas('customers', [
+            'customer_name' => 'Maria Santos',
+            'contact_number' => '09171234567',
+        ]);
+        $this->assertDatabaseHas('customers', [
+            'customer_name' => 'Ana Reyes',
+            'contact_number' => '+639181234567',
+        ]);
+    }
+
+    public function test_admin_imports_customers_from_a_binary_xls_workbook(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $file = $this->binaryXlsFile([
+            ['customer_name', 'contact_number'],
+            ['Juan Dela Cruz', '09171234567'],
+            ['Clara Mendoza', '+639191234567'],
+        ]);
+
+        $this->actingAs($admin)->post(route('customers.import'), ['file' => $file])
+            ->assertRedirect(route('customers'))
+            ->assertSessionHas('import_result', [
+                'imported' => 2,
+                'rejected' => [],
+                'total' => 2,
+            ]);
+
+        $this->assertDatabaseCount('customers', 2);
+        $this->assertDatabaseHas('customers', [
+            'customer_name' => 'Juan Dela Cruz',
+            'contact_number' => '09171234567',
+        ]);
+        $this->assertDatabaseHas('customers', [
+            'customer_name' => 'Clara Mendoza',
+            'contact_number' => '+639191234567',
+        ]);
+    }
+
+    public function test_admin_imports_customers_from_a_spreadsheetml_xls_file(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $xml = <<<'XML'
+<?xml version="1.0"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+    <Worksheet ss:Name="Customers">
+        <Table>
+            <Row>
+                <Cell><Data ss:Type="String">customer_name</Data></Cell>
+                <Cell><Data ss:Type="String">contact_number</Data></Cell>
+            </Row>
+            <Row>
+                <Cell><Data ss:Type="String">Elena Cruz</Data></Cell>
+                <Cell><Data ss:Type="String">09175551234</Data></Cell>
+            </Row>
+        </Table>
+    </Worksheet>
+</Workbook>
+XML;
+
+        Storage::fake('local');
+        $file = UploadedFile::fake()->createWithContent('customers.xls', $xml);
+
+        $this->actingAs($admin)->post(route('customers.import'), ['file' => $file])
+            ->assertRedirect(route('customers'))
+            ->assertSessionHas('import_result', [
+                'imported' => 1,
+                'rejected' => [],
+                'total' => 1,
+            ]);
+
+        $this->assertDatabaseHas('customers', [
+            'customer_name' => 'Elena Cruz',
+            'contact_number' => '09175551234',
+        ]);
     }
 
     public function test_import_rejects_files_larger_than_2_mb(): void
@@ -298,5 +414,198 @@ class CustomerImportTest extends TestCase
         Storage::fake('local');
 
         return UploadedFile::fake()->createWithContent($filename, $content);
+    }
+
+    /**
+     * @param  list<list<string>>  $rows
+     */
+    private function xlsxFile(array $rows, string $filename = 'customers.xlsx'): UploadedFile
+    {
+        $sharedStrings = [];
+        $sharedIndex = [];
+        $sheetRowsXml = '';
+
+        foreach ($rows as $rowOffset => $cells) {
+            $rowNum = $rowOffset + 1;
+            $cellsXml = '';
+
+            foreach ($cells as $colOffset => $value) {
+                if ($value === '') {
+                    continue;
+                }
+
+                $colLetter = chr(ord('A') + $colOffset);
+                if (! array_key_exists($value, $sharedIndex)) {
+                    $sharedIndex[$value] = count($sharedStrings);
+                    $sharedStrings[] = $value;
+                }
+
+                $cellsXml .= '<c r="'.$colLetter.$rowNum.'" t="s"><v>'.$sharedIndex[$value].'</v></c>';
+            }
+
+            if ($cellsXml !== '') {
+                $sheetRowsXml .= '<row r="'.$rowNum.'">'.$cellsXml.'</row>';
+            }
+        }
+
+        $siXml = '';
+        foreach ($sharedStrings as $text) {
+            $siXml .= '<si><t>'.htmlspecialchars($text, ENT_XML1 | ENT_QUOTES, 'UTF-8').'</t></si>';
+        }
+
+        $entries = [
+            '[Content_Types].xml' => '<?xml version="1.0" encoding="UTF-8"?>'
+                .'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                .'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                .'<Default Extension="xml" ContentType="application/xml"/>'
+                .'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+                .'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+                .'<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>'
+                .'</Types>',
+            '_rels/.rels' => '<?xml version="1.0" encoding="UTF-8"?>'
+                .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                .'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+                .'</Relationships>',
+            'xl/workbook.xml' => '<?xml version="1.0" encoding="UTF-8"?>'
+                .'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+                .'<sheets><sheet name="Customers" sheetId="1" r:id="rId1"/></sheets>'
+                .'</workbook>',
+            'xl/_rels/workbook.xml.rels' => '<?xml version="1.0" encoding="UTF-8"?>'
+                .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                .'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+                .'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>'
+                .'</Relationships>',
+            'xl/sharedStrings.xml' => '<?xml version="1.0" encoding="UTF-8"?>'
+                .'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="'.count($sharedStrings).'" uniqueCount="'.count($sharedStrings).'">'
+                .$siXml
+                .'</sst>',
+            'xl/worksheets/sheet1.xml' => '<?xml version="1.0" encoding="UTF-8"?>'
+                .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                .'<sheetData>'.$sheetRowsXml.'</sheetData>'
+                .'</worksheet>',
+        ];
+
+        Storage::fake('local');
+
+        return UploadedFile::fake()->createWithContent($filename, $this->buildZip($entries));
+    }
+
+    /**
+     * @param  array<string, string>  $entries
+     */
+    private function buildZip(array $entries): string
+    {
+        $localData = '';
+        $centralDir = '';
+        $offset = 0;
+
+        foreach ($entries as $name => $content) {
+            $compressed = gzdeflate($content);
+            $crc = crc32($content);
+            $uncompLen = strlen($content);
+            $compLen = strlen($compressed);
+            $nameLen = strlen($name);
+
+            $localHeader = "\x50\x4b\x03\x04"
+                .pack('vvvvvVVVvv', 20, 0, 8, 0, 0, $crc, $compLen, $uncompLen, $nameLen, 0)
+                .$name;
+            $centralHeader = "\x50\x4b\x01\x02"
+                .pack('vvvvvvVVVvvvvvVV', 20, 20, 0, 8, 0, 0, $crc, $compLen, $uncompLen, $nameLen, 0, 0, 0, 0, 0, $offset)
+                .$name;
+
+            $localData .= $localHeader.$compressed;
+            $centralDir .= $centralHeader;
+            $offset += strlen($localHeader) + $compLen;
+        }
+
+        $eocd = "\x50\x4b\x05\x06"
+            .pack('vvvvVVv', 0, 0, count($entries), count($entries), strlen($centralDir), $offset, 0);
+
+        return $localData.$centralDir.$eocd;
+    }
+
+    /**
+     * @param  list<list<string>>  $rows
+     */
+    private function binaryXlsFile(array $rows, string $filename = 'customers.xls'): UploadedFile
+    {
+        $record = static fn (int $opcode, string $payload): string => pack('vv', $opcode, strlen($payload)).$payload;
+
+        $sharedStrings = [];
+        $sharedIndex = [];
+        $cellRecords = '';
+
+        foreach ($rows as $rowIndex => $cells) {
+            foreach ($cells as $colIndex => $value) {
+                if (! array_key_exists($value, $sharedIndex)) {
+                    $sharedIndex[$value] = count($sharedStrings);
+                    $sharedStrings[] = $value;
+                }
+                $cellRecords .= $record(0x00FD, pack('vvvV', $rowIndex, $colIndex, 0, $sharedIndex[$value]));
+            }
+        }
+
+        $sstPayload = pack('VV', count($sharedStrings), count($sharedStrings));
+        foreach ($sharedStrings as $text) {
+            $utf16 = mb_convert_encoding($text, 'UTF-16LE', 'UTF-8');
+            $sstPayload .= pack('vC', mb_strlen($text, 'UTF-8'), 0x01).$utf16;
+        }
+
+        $globals = $record(0x0809, pack('vvvvVV', 0x0600, 0x0005, 0, 0, 0, 0))
+            .$record(0x00FC, $sstPayload)
+            .$record(0x000A, '');
+        $sheet = $record(0x0809, pack('vvvvVV', 0x0600, 0x0010, 0, 0, 0, 0))
+            .$cellRecords
+            .$record(0x000A, '');
+        $workbook = $globals.$sheet;
+
+        $workbookSize = max(4096, strlen($workbook));
+        $workbookPadded = str_pad($workbook, (int) (ceil($workbookSize / 512) * 512), "\x00");
+        $workbookSectors = intdiv(strlen($workbookPadded), 512);
+        $dirSectorSid = $workbookSectors;
+        $fatSectorSid = $dirSectorSid + 1;
+
+        $fatEntries = [];
+        for ($i = 0; $i < $workbookSectors; $i++) {
+            $fatEntries[] = ($i + 1 < $workbookSectors) ? ($i + 1) : -2;
+        }
+        $fatEntries[] = -2; // directory sector
+        $fatEntries[] = -3; // FAT sector
+        while (count($fatEntries) < 128) {
+            $fatEntries[] = -1;
+        }
+        $fatSector = pack('l*', ...$fatEntries);
+
+        $dirEntry = static function (string $name, int $type, int $startSid, int $size): string {
+            $utf16Name = $name === '' ? '' : mb_convert_encoding($name."\x00", 'UTF-16LE', 'UTF-8');
+            $nameField = str_pad($utf16Name, 64, "\x00");
+            $nameLen = $name === '' ? 0 : strlen($utf16Name);
+
+            return $nameField
+                .pack('vCClll', $nameLen, $type, 1, -1, -1, -1)
+                .str_repeat("\x00", 36)
+                .pack('lVV', $startSid, $size, 0);
+        };
+
+        $dirSector = $dirEntry('Root Entry', 5, -2, 0)
+            .$dirEntry('Workbook', 2, 0, strlen($workbookPadded))
+            .$dirEntry('', 0, -1, 0)
+            .$dirEntry('', 0, -1, 0);
+
+        $difat = [$fatSectorSid];
+        while (count($difat) < 109) {
+            $difat[] = -1;
+        }
+
+        $header = "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1"
+            .str_repeat("\x00", 16)
+            .pack('vvvvvv', 0x003E, 0x0003, 0xFFFE, 9, 6, 0)
+            .str_repeat("\x00", 8)
+            .pack('VlVVlVlV', 1, $dirSectorSid, 0, 4096, -2, 0, -2, 0)
+            .pack('l*', ...$difat);
+
+        Storage::fake('local');
+
+        return UploadedFile::fake()->createWithContent($filename, $header.$workbookPadded.$dirSector.$fatSector);
     }
 }

@@ -9,6 +9,10 @@ use InvalidArgumentException;
 
 class CustomerImporter
 {
+    public function __construct(
+        private readonly SpreadsheetRowReader $reader = new SpreadsheetRowReader,
+    ) {}
+
     /**
      * @return array{
      *     imported: int,
@@ -18,83 +22,65 @@ class CustomerImporter
      */
     public function import(UploadedFile $file): array
     {
-        $path = $file->getRealPath();
-        $handle = $path === false ? false : fopen($path, 'rb');
+        $rawRows = $this->reader->read($file);
 
-        if ($handle === false) {
-            throw new InvalidArgumentException('Unable to read the uploaded customer file.');
+        if ($rawRows === []) {
+            throw new InvalidArgumentException('The uploaded customer file is empty.');
         }
 
-        try {
-            $header = fgetcsv($handle, null, ',', '"', '');
+        $headerRow = array_shift($rawRows);
+        $header = array_map(
+            static fn (string $column): string => mb_strtolower(trim($column)),
+            $headerRow['cells'],
+        );
+        $nameIndex = array_search('customer_name', $header, true);
+        $contactIndex = array_search('contact_number', $header, true);
 
-            if ($header === false) {
-                throw new InvalidArgumentException('The uploaded customer file is empty.');
+        if ($nameIndex === false || $contactIndex === false) {
+            throw new InvalidArgumentException('The file header must include customer_name and contact_number.');
+        }
+
+        $rows = [];
+        $seenContacts = [];
+        $total = 0;
+
+        foreach ($rawRows as $entry) {
+            $rowNumber = $entry['row'];
+            $row = $entry['cells'];
+
+            $total++;
+            $name = trim((string) ($row[$nameIndex] ?? ''));
+            $contact = trim((string) ($row[$contactIndex] ?? ''));
+            $normalizedContact = preg_replace('/[\s-]+/', '', $contact) ?? '';
+            $reasons = [];
+
+            if ($name === '') {
+                $reasons[] = 'Missing customer name';
+            } elseif (mb_strlen($name) > 100) {
+                $reasons[] = 'Customer name must not exceed 100 characters';
             }
 
-            if (isset($header[0]) && is_string($header[0])) {
-                $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', $header[0]) ?? $header[0];
+            if ($normalizedContact === '') {
+                $reasons[] = 'Missing contact number';
+            } elseif (preg_match('/^(09|\+639)\d{9}$/', $normalizedContact) !== 1) {
+                $reasons[] = 'Invalid phone number format';
             }
 
-            $header = array_map(
-                static fn (mixed $column): string => mb_strtolower(trim((string) $column)),
-                $header,
-            );
-            $nameIndex = array_search('customer_name', $header, true);
-            $contactIndex = array_search('contact_number', $header, true);
-
-            if ($nameIndex === false || $contactIndex === false) {
-                throw new InvalidArgumentException('The CSV header must include customer_name and contact_number.');
+            if ($normalizedContact !== '') {
+                if (array_key_exists($normalizedContact, $seenContacts)) {
+                    $reasons[] = 'Duplicate of row '.$seenContacts[$normalizedContact];
+                } else {
+                    $seenContacts[$normalizedContact] = $rowNumber;
+                }
             }
 
-            $rows = [];
-            $seenContacts = [];
-            $total = 0;
-            $rowNumber = 1;
-
-            while (($row = fgetcsv($handle, null, ',', '"', '')) !== false) {
-                $rowNumber++;
-
-                if (count($row) === 1 && $row[0] === null) {
-                    continue;
-                }
-
-                $total++;
-                $name = trim((string) ($row[$nameIndex] ?? ''));
-                $contact = trim((string) ($row[$contactIndex] ?? ''));
-                $normalizedContact = preg_replace('/[\s-]+/', '', $contact) ?? '';
-                $reasons = [];
-
-                if ($name === '') {
-                    $reasons[] = 'Missing customer name';
-                } elseif (mb_strlen($name) > 100) {
-                    $reasons[] = 'Customer name must not exceed 100 characters';
-                }
-
-                if ($normalizedContact === '') {
-                    $reasons[] = 'Missing contact number';
-                } elseif (preg_match('/^(09|\+639)\d{9}$/', $normalizedContact) !== 1) {
-                    $reasons[] = 'Invalid phone number format';
-                }
-
-                if ($normalizedContact !== '') {
-                    if (array_key_exists($normalizedContact, $seenContacts)) {
-                        $reasons[] = 'Duplicate of row '.$seenContacts[$normalizedContact];
-                    } else {
-                        $seenContacts[$normalizedContact] = $rowNumber;
-                    }
-                }
-
-                $rows[] = [
-                    'row' => $rowNumber,
-                    'name' => $name,
-                    'contact' => $contact,
-                    'normalized_contact' => $normalizedContact,
-                    'reasons' => $reasons,
-                ];
-            }
-        } finally {
-            fclose($handle);
+            $rows[] = [
+                'row' => $rowNumber,
+                'name' => $name,
+                'contact' => $contact,
+                'normalized_contact' => $normalizedContact,
+                'reasons' => $reasons,
+            ];
         }
 
         $contacts = array_values(array_unique(array_filter(

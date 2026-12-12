@@ -8,11 +8,13 @@ use App\Models\Appointment;
 use App\Models\Customer;
 use App\Models\Transaction;
 use App\Services\CustomerImporter;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 use InvalidArgumentException;
@@ -57,12 +59,42 @@ class CustomerController extends Controller
     public function import(Request $request, CustomerImporter $importer): RedirectResponse
     {
         $validated = $request->validate([
-            'file' => ['required', 'file', 'mimes:csv,txt', 'extensions:csv,txt', 'max:2048'],
+            'file' => [
+                'bail',
+                'required',
+                'file',
+                'extensions:csv,txt,xlsx,xls',
+                'max:2048',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (! $value instanceof UploadedFile) {
+                        $fail('The customer import must be a valid file.');
+
+                        return;
+                    }
+
+                    $extension = mb_strtolower($value->getClientOriginalExtension());
+                    $realPath = $value->getRealPath();
+                    $detectedMime = $realPath !== false && is_file($realPath)
+                        ? @mime_content_type($realPath)
+                        : false;
+                    $mime = mb_strtolower(is_string($detectedMime) && $detectedMime !== '' ? $detectedMime : (string) $value->getMimeType());
+
+                    $allowedMimes = match ($extension) {
+                        'csv', 'txt' => ['text/plain', 'text/csv', 'text/tsv', 'application/csv', 'application/vnd.ms-excel', 'inode/x-empty', 'application/x-empty'],
+                        'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip', 'application/x-zip-compressed', 'application/octet-stream', 'inode/x-empty', 'application/x-empty'],
+                        'xls' => ['application/vnd.ms-excel', 'application/msexcel', 'application/x-msexcel', 'application/vnd.ms-office', 'application/cdfv2', 'text/xml', 'application/xml', 'text/html', 'text/plain', 'application/octet-stream', 'inode/x-empty', 'application/x-empty'],
+                        default => [],
+                    };
+
+                    if (! in_array($mime, $allowedMimes, true)) {
+                        $fail('The customer import must be a CSV, TXT, or Excel (.xlsx, .xls) file.');
+                    }
+                },
+            ],
         ], [
-            'file.required' => 'Choose a CSV or TXT file to import.',
+            'file.required' => 'Choose a CSV, TXT, or Excel (.xlsx, .xls) file to import.',
             'file.file' => 'The customer import must be a valid file.',
-            'file.mimes' => 'The customer import must be a CSV or TXT file.',
-            'file.extensions' => 'The customer import must use a .csv or .txt file extension.',
+            'file.extensions' => 'The customer import must be a CSV, TXT, or Excel (.xlsx, .xls) file.',
             'file.max' => 'The customer import file must not exceed 2 MB.',
         ]);
 

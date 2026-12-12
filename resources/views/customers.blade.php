@@ -74,7 +74,7 @@
         <div class="flex flex-wrap gap-2 self-start sm:self-auto">
             @if (auth()->user()->isAdmin())
                 <button id="open-import-modal" type="button" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-maroon/20 bg-white px-4 py-2.5 text-sm font-semibold text-maroon shadow-sm transition hover:border-gold hover:bg-gold/10 focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2">
-                    Import CSV
+                    Import CSV / Excel
                 </button>
             @endif
             <button id="add-customer" type="button" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-gold px-4 py-2.5 text-sm font-semibold text-maroon shadow-sm transition hover:bg-gold/90 focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2">
@@ -276,7 +276,7 @@
                 <div class="flex items-start justify-between gap-4 border-b border-maroon/10 px-5 py-4 sm:px-6">
                     <div>
                         <h2 id="customer-import-modal-title" class="text-lg font-semibold text-maroon">Import Customers</h2>
-                        <p class="mt-1 text-xs text-ink/55">Upload a CSV or TXT file with customer_name and contact_number columns.</p>
+                        <p class="mt-1 text-xs text-ink/55">Upload a CSV, TXT, or Excel (.xlsx, .xls) file with customer_name and contact_number columns.</p>
                     </div>
                     <button id="close-import-modal" type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink/60 transition hover:bg-maroon/5 hover:text-maroon focus:outline-none focus:ring-2 focus:ring-gold" aria-label="Close dialog">
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
@@ -285,8 +285,8 @@
                 <form method="POST" action="{{ route('customers.import') }}" enctype="multipart/form-data" class="space-y-4 p-5 sm:p-6">
                     @csrf
                     <div>
-                        <label for="customer-import-file" class="mb-1.5 block text-sm font-medium text-ink">CSV or TXT file (maximum 2 MB)</label>
-                        <input id="customer-import-file" name="file" type="file" accept=".csv,.txt,text/csv,text/plain" required class="block min-h-11 w-full rounded-lg border border-maroon/15 bg-white px-3 py-2 text-sm text-ink file:mr-3 file:rounded-md file:border-0 file:bg-gold/20 file:px-3 file:py-1 file:text-sm file:font-medium file:text-maroon">
+                        <label for="customer-import-file" class="mb-1.5 block text-sm font-medium text-ink">CSV, TXT, or Excel file (maximum 2 MB)</label>
+                        <input id="customer-import-file" name="file" type="file" accept=".csv,.txt,.xlsx,.xls,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" required class="block min-h-11 w-full rounded-lg border border-maroon/15 bg-white px-3 py-2 text-sm text-ink file:mr-3 file:rounded-md file:border-0 file:bg-gold/20 file:px-3 file:py-1 file:text-sm file:font-medium file:text-maroon">
                     </div>
                     <div class="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
                         <a href="{{ route('customers.import.template') }}" class="text-sm font-medium text-maroon underline decoration-maroon/30 underline-offset-4 hover:decoration-maroon">Download template</a>
