@@ -44,7 +44,8 @@ class DatabaseSeedersTest extends TestCase
             'role' => 'cashier',
         ]);
         $this->assertDatabaseCount('users', 2);
-        $this->assertDatabaseCount('services', 0);
+        $this->assertDatabaseCount('services', 4);
+        $this->assertDatabaseCount('addons', 4);
         $this->assertDatabaseCount('customers', 0);
     }
 
@@ -131,9 +132,9 @@ class DatabaseSeedersTest extends TestCase
             'regular_price' => null,
         ]);
         $this->assertDatabaseHas('addons', ['addon_name' => 'Ventosa', 'price' => 150]);
+        $this->assertDatabaseHas('addons', ['addon_name' => 'Hot Stone', 'price' => 150]);
         $this->assertDatabaseHas('addons', ['addon_name' => 'Ear Candle', 'price' => 150]);
         $this->assertDatabaseHas('addons', ['addon_name' => '30 Minutes Massage', 'price' => 200]);
-        $this->assertDatabaseMissing('addons', ['addon_name' => 'Hot Stone']);
         $this->assertDatabaseHas('customers', ['customer_name' => 'Maria Santos']);
         $this->assertSame(2, User::query()->count());
     }

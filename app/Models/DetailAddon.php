@@ -20,6 +20,6 @@ class DetailAddon extends Model
 
     public function addon(): BelongsTo
     {
-        return $this->belongsTo(Addon::class);
+        return $this->belongsTo(Addon::class)->withTrashed();
     }
 }

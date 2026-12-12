@@ -5,10 +5,14 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Addon extends Model
 {
+    use SoftDeletes;
+
     protected $attributes = [
         'is_active' => true,
     ];
@@ -35,5 +39,10 @@ class Addon extends Model
     public function detailAddons(): HasMany
     {
         return $this->hasMany(DetailAddon::class);
+    }
+
+    public function appointments(): BelongsToMany
+    {
+        return $this->belongsToMany(Appointment::class, 'appointment_addons');
     }
 }

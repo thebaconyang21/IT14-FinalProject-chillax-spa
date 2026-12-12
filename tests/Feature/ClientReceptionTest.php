@@ -9,6 +9,7 @@ use App\Models\Service;
 use App\Models\Therapist;
 use App\Models\TherapistSchedule;
 use App\Models\User;
+use Database\Seeders\SpaMenuSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -85,6 +86,32 @@ class ClientReceptionTest extends TestCase
         $this->assertSame('available', $therapist->fresh()->availability_status);
     }
 
+    public function test_seeded_foot_massage_is_unavailable_during_happy_hour(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-12 13:00:00', 'Asia/Manila'));
+        $this->seed(SpaMenuSeeder::class);
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = $this->customer();
+        $service = Service::query()->where('service_name', 'Foot Massage')->firstOrFail();
+        $therapist = $this->therapist();
+        $this->schedule($therapist, '2026-12-12');
+
+        $response = $this->actingAs($cashier)->get(route('appointments'));
+        $response->assertOk()->assertSee('Foot Massage (60 mins) - Not offered now');
+        $this->assertMatchesRegularExpression(
+            '/<option value="'.$service->id.'"[^>]*disabled[^>]*>Foot Massage \(60 mins\) - Not offered now<\/option>/',
+            $response->getContent(),
+        );
+
+        $this->actingAs($cashier)->from(route('appointments'))->post(
+            route('appointments.store'),
+            $this->walkInInput($customer, $service, $therapist),
+        )->assertRedirect(route('appointments'))
+            ->assertSessionHasErrors('service_id');
+
+        $this->assertDatabaseCount('appointments', 0);
+    }
+
     public function test_walk_in_that_would_end_after_eleven_pm_is_rejected(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-11-27 22:30:00', 'Asia/Manila'));
@@ -104,12 +131,13 @@ class ClientReceptionTest extends TestCase
 
     public function test_combo_walk_in_requires_an_addon(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-11-27 12:00:00', 'Asia/Manila'));
+        Carbon::setTestNow(Carbon::parse('2026-12-12 14:00:00', 'Asia/Manila'));
+        $this->seed(SpaMenuSeeder::class);
         $cashier = User::factory()->create(['role' => 'cashier']);
         $customer = $this->customer();
-        $combo = $this->service(['service_name' => 'Combo (Swedish Massage + 1 Add-on)']);
+        $combo = Service::query()->where('service_name', 'Combo (Swedish Massage + 1 Add-on)')->firstOrFail();
         $therapist = $this->therapist();
-        $this->schedule($therapist, '2026-11-27');
+        $this->schedule($therapist, '2026-12-12');
 
         $this->actingAs($cashier)->from(route('appointments'))->post(route('appointments.store'), $this->walkInInput($customer, $combo, $therapist))
             ->assertRedirect(route('appointments'))

@@ -10,7 +10,9 @@ use App\Models\Therapist;
 use App\Models\Transaction;
 use App\Models\TransactionDetail;
 use App\Models\User;
+use Database\Seeders\SpaMenuSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class ServiceManagementTest extends TestCase
@@ -47,9 +49,48 @@ class ServiceManagementTest extends TestCase
             ->assertSee('₱150.00')
             ->assertSee('-', false)
             ->assertSee('Happy Hour:')
-            ->assertSee('11:00 AM - 4:00 PM')
+            ->assertSee('11:00 AM-4:00 PM.')
+            ->assertSee('Regular:')
+            ->assertSee('4:00 PM-11:00 PM.')
             ->assertDontSee('Swedish Massage')
             ->assertSee('Add Service');
+    }
+
+    public function test_seeded_services_show_availability_and_price_now_at_manila_times(): void
+    {
+        $this->seed(SpaMenuSeeder::class);
+        $admin = $this->admin();
+
+        try {
+            foreach ([
+                ['2026-12-12 13:00:00', 300.0, 400.0, null, null],
+                ['2026-12-12 14:00:00', 300.0, 400.0, null, null],
+                ['2026-12-12 15:59:00', 300.0, 400.0, null, null],
+                ['2026-12-12 16:00:00', 350.0, null, 500.0, 400.0],
+                ['2026-12-12 17:00:00', 350.0, null, 500.0, 400.0],
+            ] as [$time, $swedishPrice, $comboPrice, $therapeuticPrice, $footPrice]) {
+                Carbon::setTestNow(Carbon::parse($time, 'Asia/Manila'));
+
+                $response = $this->actingAs($admin)->get(route('services'));
+                $response->assertOk()
+                    ->assertSee('Swedish Massage')
+                    ->assertSee('Combo (Swedish Massage + 1 Add-on)')
+                    ->assertSee('Therapeutic Massage')
+                    ->assertSee('Foot Massage')
+                    ->assertSee('All day')
+                    ->assertSee('Happy Hour only, 11:00 AM-4:00 PM')
+                    ->assertSee('Regular hours only, 4:00 PM-11:00 PM');
+
+                $services = $response->viewData('services')->keyBy('service_name');
+                $this->assertCount(4, $services);
+                $this->assertSame($swedishPrice, $services->get('Swedish Massage')->current_price);
+                $this->assertSame($comboPrice, $services->get('Combo (Swedish Massage + 1 Add-on)')->current_price);
+                $this->assertSame($therapeuticPrice, $services->get('Therapeutic Massage')->current_price);
+                $this->assertSame($footPrice, $services->get('Foot Massage')->current_price);
+            }
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_admin_can_create_update_and_deactivate_a_service(): void

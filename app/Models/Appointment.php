@@ -33,7 +33,7 @@ class Appointment extends Model
 
     public function service(): BelongsTo
     {
-        return $this->belongsTo(Service::class);
+        return $this->belongsTo(Service::class)->withTrashed();
     }
 
     public function user(): BelongsTo
@@ -48,6 +48,6 @@ class Appointment extends Model
 
     public function addons(): BelongsToMany
     {
-        return $this->belongsToMany(Addon::class, 'appointment_addons');
+        return $this->belongsToMany(Addon::class, 'appointment_addons')->withTrashed();
     }
 }

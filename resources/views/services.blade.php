@@ -40,7 +40,7 @@
 
     <div class="mb-5 flex items-center gap-3 rounded-xl border border-gold/35 bg-gold/10 px-4 py-3.5 text-sm text-maroon">
         <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-        <p><span class="font-semibold">Happy Hour:</span> {{ \Illuminate\Support\Carbon::createFromFormat('H:i', config('spa.happy_hour.start'))->format('g:i A') }} - {{ \Illuminate\Support\Carbon::createFromFormat('H:i', config('spa.happy_hour.end'))->format('g:i A') }}</p>
+        <p><span class="font-semibold">Happy Hour:</span> {{ \Illuminate\Support\Carbon::createFromFormat('H:i', config('spa.happy_hour.start'))->format('g:i A') }}-{{ \Illuminate\Support\Carbon::createFromFormat('H:i', config('spa.happy_hour.end'))->format('g:i A') }}. <span class="font-semibold">Regular:</span> {{ \Illuminate\Support\Carbon::createFromFormat('H:i', config('spa.happy_hour.end'))->format('g:i A') }}-{{ \Illuminate\Support\Carbon::createFromFormat('H:i', config('spa.operating_hours.end'))->format('g:i A') }}.</p>
     </div>
 
     <section class="mb-7 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm" aria-labelledby="services-heading">
@@ -49,13 +49,15 @@
             <p class="mt-1 text-xs text-ink/55">Current treatments and pricing</p>
         </div>
         <div class="min-w-0 overflow-x-auto">
-            <table class="w-full min-w-[760px] text-left text-sm">
+            <table class="w-full min-w-[1120px] text-left text-sm">
                 <thead class="bg-cream/75 text-xs text-ink/70">
                     <tr>
-                        <th scope="col" class="px-5 py-3.5 font-semibold">Service Name</th>
+                        <th scope="col" class="px-5 py-3.5 font-semibold">Service</th>
                         <th scope="col" class="px-5 py-3.5 font-semibold">Duration</th>
                         <th scope="col" class="px-5 py-3.5 font-semibold">Happy Hour Price</th>
                         <th scope="col" class="px-5 py-3.5 font-semibold">Regular Price</th>
+                        <th scope="col" class="px-5 py-3.5 font-semibold">Available</th>
+                        <th scope="col" class="px-5 py-3.5 font-semibold">Price now</th>
                         <th scope="col" class="px-5 py-3.5 text-right font-semibold">Actions</th>
                     </tr>
                 </thead>
@@ -68,6 +70,14 @@
                                 : ($durationHours === 1.0
                                     ? '1 hr'
                                     : rtrim(rtrim(number_format($durationHours, 2, '.', ''), '0'), '.').' hrs');
+                            $happyHourStart = \Illuminate\Support\Carbon::createFromFormat('H:i', config('spa.happy_hour.start'))->format('g:i A');
+                            $happyHourEnd = \Illuminate\Support\Carbon::createFromFormat('H:i', config('spa.happy_hour.end'))->format('g:i A');
+                            $regularEnd = \Illuminate\Support\Carbon::createFromFormat('H:i', config('spa.operating_hours.end'))->format('g:i A');
+                            $availability = $service->happy_hour_price === null
+                                ? 'Regular hours only, '.$happyHourEnd.'-'.$regularEnd
+                                : ($service->regular_price === null
+                                    ? 'Happy Hour only, '.$happyHourStart.'-'.$happyHourEnd
+                                    : 'All day');
                         @endphp
                         <tr
                             data-service-row
@@ -90,6 +100,12 @@
                                 {{ $service->regular_price === null ? '-' : '₱'.number_format((float) $service->regular_price, 2) }}
                             </td>
                             <td class="px-5 py-4">
+                                <span class="inline-flex whitespace-nowrap rounded-full bg-cream px-2.5 py-1 text-xs font-medium text-maroon">{{ $availability }}</span>
+                            </td>
+                            <td class="whitespace-nowrap px-5 py-4 font-medium text-maroon">
+                                {{ $service->current_price === null ? 'Not offered now' : '₱'.number_format((float) $service->current_price, 2) }}
+                            </td>
+                            <td class="px-5 py-4">
                                 <div class="flex justify-end gap-2">
                                     <button type="button" data-service-action="edit" data-confirm-edit data-record-name="{{ $service->service_name }}" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-maroon transition hover:border-gold hover:bg-gold/10">Edit</button>
                                     <form method="POST" action="{{ route('services.toggle', $service) }}" @if ($service->is_active) data-confirm-delete data-confirm-message="Archive this service?" @endif>
@@ -102,7 +118,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-5 py-6 text-center text-sm text-ink/55">No services have been added yet.</td>
+                            <td colspan="7" class="px-5 py-6 text-center text-sm text-ink/55">No services have been added yet.</td>
                         </tr>
                     @endforelse
                 </tbody>

@@ -6,15 +6,29 @@ use App\Http\Requests\Services\StoreServiceRequest;
 use App\Http\Requests\Services\UpdateServiceRequest;
 use App\Models\Addon;
 use App\Models\Service;
+use App\Services\AppointmentScheduler;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 
 class ServiceController extends Controller
 {
+    public function __construct(private AppointmentScheduler $scheduler) {}
+
     public function index(): View
     {
+        $services = Service::query()->orderBy('service_name')->get();
+        $now = Carbon::now('Asia/Manila');
+
+        foreach ($services as $service) {
+            $service->setAttribute(
+                'current_price',
+                $this->scheduler->priceFor($service, $now->toDateString(), $now->format('H:i')),
+            );
+        }
+
         return view('services', [
-            'services' => Service::query()->orderBy('service_name')->get(),
+            'services' => $services,
             'addons' => Addon::query()->orderBy('addon_name')->get(),
         ]);
     }
