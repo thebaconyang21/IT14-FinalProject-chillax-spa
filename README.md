@@ -2,6 +2,23 @@
 
 A Laravel application for managing spa services, appointments, point-of-sale transactions, therapist commissions, and reports. This guide configures the local application to use MySQL. PHPUnit tests use an isolated in-memory SQLite database.
 
+## Main Flow
+
+The primary end-to-end operational flow is **Client Reception → Service Status Progression → POS Checkout → Receipt & Automatic 60% Therapist Commission**:
+
+1. **Client Reception (`GET /appointments`, `POST /appointments`)** — In [Client Reception](resources/views/appointments.blade.php) ([`AppointmentController`](app/Http/Controllers/AppointmentController.php)), staff checks therapist availability and creates either a **Walk-In** (starts as `in_service`) or an **Advance Appointment** (starts as `pending`) with the service price reserved (Happy Hour `11:00`–`16:00` or regular rate per [`config/spa.php`](config/spa.php)).
+2. **Service Status Progression (`PATCH /appointments/{appointment}/status`)** — Advance appointments progress through `pending` → `confirmed` → `arrived` → `in_service` (setting the therapist to `in_service`). Once an appointment is `arrived` or `in_service`, **Proceed to POS** is enabled and the appointment appears in the **Ready for POS** queue.
+3. **POS Checkout (`GET /pos`, `POST /pos`)** — In [Point of Sale (POS)](resources/views/pos.blade.php) ([`PosController`](app/Http/Controllers/PosController.php), [`PosCalculator`](app/Services/PosCalculator.php)), the cashier loads the appointment, applies any Combo or add-on pricing, and collects `cash` or `ecash` payment. Saving creates `Transaction`, `TransactionDetail`, and `DetailAddon` records, marks the appointment `completed`, and returns the therapist to `available`.
+4. **Receipt & 60% Commission (`GET /pos/receipt/{transaction}`)** — Redirects to the printable 80mm [receipt view](resources/views/pos-receipt.blade.php) while automatically recording a 60% therapist `Commission` (`commission_split.therapist = 0.60`) for each transaction line.
+
+To verify the full flow automatically:
+
+```powershell
+php artisan test --filter=AppointmentCheckoutWorkflowTest
+```
+
+This runs [`AppointmentCheckoutWorkflowTest.php`](tests/Feature/AppointmentCheckoutWorkflowTest.php) from booking through status transitions, POS checkout, commission recording, and receipt rendering.
+
 ## Run with Docker
 
 Docker Desktop (Windows or macOS) or Docker Engine with Docker Compose must be running. The first build may take several minutes while dependencies and frontend assets are installed.
