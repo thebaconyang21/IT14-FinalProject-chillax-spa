@@ -38,8 +38,7 @@ class DemoSeeder extends Seeder
         );
 
         $this->call([
-            ServiceSeeder::class,
-            AddonSeeder::class,
+            SpaMenuSeeder::class,
             TherapistSeeder::class,
             TherapistScheduleSeeder::class,
             CustomerSeeder::class,

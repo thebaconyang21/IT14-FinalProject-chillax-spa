@@ -10,10 +10,13 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Seed only the initial application accounts; use DemoSeeder for sample data.
+     * Seed the initial application accounts and the production spa menu.
      */
     public function run(): void
     {
-        $this->call(InitialAccountsSeeder::class);
+        $this->call([
+            InitialAccountsSeeder::class,
+            SpaMenuSeeder::class,
+        ]);
     }
 }

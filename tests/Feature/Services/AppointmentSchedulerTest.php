@@ -9,6 +9,7 @@ use App\Models\Therapist;
 use App\Models\TherapistSchedule;
 use App\Models\User;
 use App\Services\AppointmentScheduler;
+use Database\Seeders\SpaMenuSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -44,6 +45,22 @@ class AppointmentSchedulerTest extends TestCase
         $this->assertNull($scheduler->priceFor($happyHourUnavailableService, '2026-11-28', '15:59'));
         $this->assertSame(400.0, $scheduler->priceFor($happyHourUnavailableService, '2026-11-28', '16:00'));
         $this->assertSame(400.0, $scheduler->priceFor($happyHourUnavailableService, '2026-11-28', '10:59'));
+    }
+
+    public function test_real_spa_menu_prices_follow_the_happy_hour_boundary(): void
+    {
+        $this->seed(SpaMenuSeeder::class);
+        $services = Service::query()->get()->keyBy('service_name');
+        $scheduler = app(AppointmentScheduler::class);
+
+        $this->assertSame(300.0, $scheduler->priceFor($services->get('Swedish Massage'), '2026-12-12', '15:59'));
+        $this->assertSame(350.0, $scheduler->priceFor($services->get('Swedish Massage'), '2026-12-12', '16:00'));
+        $this->assertSame(400.0, $scheduler->priceFor($services->get('Combo (Swedish Massage + 1 Add-on)'), '2026-12-12', '14:00'));
+        $this->assertNull($scheduler->priceFor($services->get('Combo (Swedish Massage + 1 Add-on)'), '2026-12-12', '17:00'));
+        $this->assertNull($scheduler->priceFor($services->get('Therapeutic Massage'), '2026-12-12', '13:00'));
+        $this->assertSame(500.0, $scheduler->priceFor($services->get('Therapeutic Massage'), '2026-12-12', '17:00'));
+        $this->assertNull($scheduler->priceFor($services->get('Foot Massage'), '2026-12-12', '13:00'));
+        $this->assertSame(400.0, $scheduler->priceFor($services->get('Foot Massage'), '2026-12-12', '17:00'));
     }
 
     public function test_therapist_free_check_requires_full_schedule_and_non_overlapping_appointments(): void
