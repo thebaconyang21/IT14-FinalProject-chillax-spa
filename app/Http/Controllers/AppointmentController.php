@@ -340,13 +340,8 @@ class AppointmentController extends Controller
             $now = Carbon::now('Asia/Manila');
             $appointmentDate = $now->toDateString();
             $appointmentTime = $now->format('H:i:s');
-            $end = $this->scheduler->endTime($service, $appointmentDate, $appointmentTime);
-            $openingTime = (string) config('spa.operating_hours.start');
-            $closingTime = Carbon::parse($appointmentDate.' '.config('spa.operating_hours.end'));
 
-            if ($now->format('H:i') < $openingTime
-                || $end->gt($closingTime)
-                || $this->scheduler->priceFor($service, $appointmentDate, $appointmentTime) === null) {
+            if (! $this->isWithinOperatingHours($service, $appointmentDate, $appointmentTime)) {
                 return response()->json([]);
             }
 
@@ -367,10 +362,19 @@ class AppointmentController extends Controller
                 ])->values()
             );
         }
+        $appointmentDate = $validated['appointment_date'];
+        $appointmentTime = $validated['appointment_time'];
+        $appointmentStart = Carbon::parse($appointmentDate.' '.$appointmentTime, 'Asia/Manila');
+
+        if ($appointmentStart->lt(Carbon::now('Asia/Manila'))
+            || ! $this->isWithinOperatingHours($service, $appointmentDate, $appointmentTime)) {
+            return response()->json([]);
+        }
+
         $therapists = $this->scheduler->availableTherapists(
             $service,
-            $validated['appointment_date'],
-            $validated['appointment_time'],
+            $appointmentDate,
+            $appointmentTime,
             isset($validated['appointment_id']) ? (int) $validated['appointment_id'] : null,
         );
 
@@ -380,6 +384,18 @@ class AppointmentController extends Controller
                 'name' => $therapist->therapist_name,
             ])->values()
         );
+    }
+
+    private function isWithinOperatingHours(Service $service, string $date, string $time): bool
+    {
+        $start = Carbon::parse($date.' '.$time);
+        $end = $this->scheduler->endTime($service, $date, $time);
+        $openingTime = (string) config('spa.operating_hours.start');
+        $closingTime = Carbon::parse($date.' '.config('spa.operating_hours.end'));
+
+        return $start->format('H:i') >= $openingTime
+            && $end->lte($closingTime)
+            && $this->scheduler->priceFor($service, $date, $time) !== null;
     }
 
     public function therapistAvailability(Request $request): JsonResponse

@@ -604,6 +604,40 @@ class AppointmentManagementTest extends TestCase
             ->assertExactJson([['id' => $therapist->id, 'name' => $therapist->therapist_name]]);
     }
 
+    public function test_available_therapists_endpoint_rejects_slots_before_opening(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-27 09:20:00', 'Asia/Manila'));
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $service = $this->createService();
+        $therapist = $this->createTherapist();
+        TherapistSchedule::create([
+            'therapist_id' => $therapist->id,
+            'schedule_date' => '2026-11-27',
+            'start_time' => '09:00:00',
+            'end_time' => '23:00:00',
+        ]);
+
+        $this->actingAs($cashier)->getJson(route('appointments.available-therapists', [
+            'service_id' => $service->id,
+            'appointment_date' => '2026-11-27',
+            'appointment_time' => '09:20',
+        ]))->assertOk()
+            ->assertExactJson([]);
+
+        $this->actingAs($cashier)->getJson(route('appointments.available-therapists', [
+            'service_id' => $service->id,
+            'appointment_type' => 'walk_in',
+        ]))->assertOk()
+            ->assertExactJson([]);
+
+        $this->actingAs($cashier)->getJson(route('appointments.available-therapists', [
+            'service_id' => $service->id,
+            'appointment_date' => '2026-11-27',
+            'appointment_time' => '10:00',
+        ]))->assertOk()
+            ->assertExactJson([['id' => $therapist->id, 'name' => $therapist->therapist_name]]);
+    }
+
     public function test_therapist_availability_checker_returns_booked_free_and_unavailable_statuses(): void
     {
         $this->travelTo('2026-11-27 09:00:00');
