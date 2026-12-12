@@ -115,6 +115,7 @@ The XAMPP/local setup uses the account values configured through `INITIAL_ADMIN_
 - If Laravel cannot connect, confirm MySQL is running and `DB_HOST`/`DB_PORT` match the XAMPP MySQL settings.
 - After changing `.env`, run `php artisan config:clear` before retrying.
 - Run `php artisan migrate:status` to inspect migration state. Do not use `migrate:fresh` to fix a connection or migration problem.
+- If Client Reception shows `"No therapists available for this date"` after the initial 14-day schedule window has passed, run `php artisan spa:seed-schedules` (or `docker compose exec app php artisan spa:seed-schedules` in Docker) to refresh schedules for today and the next 13 days.
 
 ## Production account seeding
 
@@ -137,7 +138,7 @@ Then run:
 php artisan migrate --seed
 ```
 
-The default `DatabaseSeeder` creates only the configured Admin and Cashier accounts. It does not create demo services, customers, therapists, or schedules. Run `php artisan db:seed --class=DemoSeeder` only for a local/demo database. Do not run that command in production.
+The default `DatabaseSeeder` creates the configured Admin and Cashier accounts and the spa menu (`SpaMenuSeeder`), and seeds the 8 demo therapists and 14-day schedules only in `local` and `testing` environments (never in `production`). It does not create demo accounts or sample customers. Run `php artisan db:seed --class=DemoSeeder` only for a local/demo database. Do not run that command in production.
 
 ## Tests and frontend build
 

@@ -10,7 +10,7 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Seed the initial application accounts and the production spa menu.
+     * Seed the initial application accounts, spa menu, and local/testing demo therapists.
      */
     public function run(): void
     {
@@ -18,5 +18,12 @@ class DatabaseSeeder extends Seeder
             InitialAccountsSeeder::class,
             SpaMenuSeeder::class,
         ]);
+
+        if (app()->environment(['local', 'testing'])) {
+            $this->call([
+                TherapistSeeder::class,
+                TherapistScheduleSeeder::class,
+            ]);
+        }
     }
 }
