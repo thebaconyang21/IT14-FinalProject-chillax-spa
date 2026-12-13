@@ -48,7 +48,11 @@ class DatabaseSeedersTest extends TestCase
         $this->assertDatabaseCount('addons', 4);
         $this->assertDatabaseCount('therapists', 8);
         $this->assertDatabaseCount('therapist_schedules', 96);
-        $this->assertDatabaseCount('customers', 0);
+        $this->assertDatabaseCount('customers', 5);
+        $this->assertDatabaseHas('customers', [
+            'customer_name' => 'Maria Santos',
+            'contact_number' => '09171234567',
+        ]);
     }
 
     public function test_default_seeder_skips_demo_therapists_and_schedules_in_production(): void
