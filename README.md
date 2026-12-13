@@ -19,6 +19,29 @@ php artisan test --filter=AppointmentCheckoutWorkflowTest
 
 This runs [`AppointmentCheckoutWorkflowTest.php`](tests/Feature/AppointmentCheckoutWorkflowTest.php) from booking through status transitions, POS checkout, commission recording, and receipt rendering.
 
+## Client Business Rules
+
+All core spa policies are configured in [`config/spa.php`](config/spa.php) and enforced by [`AppointmentScheduler`](app/Services/AppointmentScheduler.php), [`AppointmentController`](app/Http/Controllers/AppointmentController.php), [`PosCalculator`](app/Services/PosCalculator.php), and [`PosController`](app/Http/Controllers/PosController.php):
+
+- **Operating Hours (`10:00 AM` – `11:00 PM`):** Services must start at or after `10:00` (`10:00 AM`) and finish by `23:00` (`11:00 PM`), including the full service duration. Advance appointments cannot be booked in the past.
+- **Happy Hour (`11:00 AM` – `4:00 PM`, end exclusive):** Bookings and walk-ins starting from `11:00` through `15:59` receive `happy_hour_price`; starting at `16:00` (`4:00 PM`) or outside that window uses `regular_price`. Services without a price for the selected window (for example, `Combo (Swedish Massage + 1 Add-on)` outside Happy Hour, or `Therapeutic Massage` and `Foot Massage` during Happy Hour) are rejected as not offered at that time.
+- **Price Lock (`reserved_price`):** Appointments record `reserved_price` when booked, and POS checkout honors that reserved price even if menu prices change later.
+- **Schedule & Booking Conflict Detection:** A therapist is available only if active, scheduled to cover the entire `[start, end]` slot (`schedule_start <= start` and `schedule_end >= end`), not `off_duty` for same-day/walk-in service, and free of overlapping non-`cancelled` appointments (`existing_start < end && existing_end > start`). Because overlap uses strict inequality, **back-to-back appointments** (one starting at the exact minute another ends) are **allowed**.
+- **Appointment Status Workflow:** Advance appointments start as `pending` and progress through `pending` → `confirmed` → `arrived` → `in_service` → `completed` (or `cancelled` from any non-terminal state). Edits are allowed only while `pending` or `confirmed`. Walk-ins start immediately in `in_service`.
+- **Combo & Add-On Rule:** `Combo (Swedish Massage + 1 Add-on)` requires at least one add-on; the first selected add-on is priced at `₱0.00` and any extra add-ons are billed at their regular add-on price.
+- **POS Payment Rules:**
+  - **Cash:** `amount_paid` must be greater than or equal to `total_amount` (`change_amount = amount_paid - total_amount`).
+  - **E-Cash:** `amount_paid` must equal `total_amount` (`change_amount = 0.00`); underpayments and overpayments are rejected.
+- **Commission Split (`60% / 40%`):** Each paid transaction detail automatically records a `60%` therapist commission (`0.60 * subtotal`) and `40%` spa share.
+
+### Edge Cases
+
+| Scenario | Input | Expected Result |
+| --- | --- | --- |
+| **Back-to-back vs. overlapping booking** | Therapist is scheduled `10:00–23:00` and has a 60-min booking at `10:00` (`10:00–11:00`). Book a 60-min service at `11:00`, then try `10:30`. | `11:00` is **accepted** (back-to-back allowed); `10:30` is **rejected** (`"This therapist is not available at the selected date and time."`). |
+| **Happy Hour exact boundary (`15:59` vs. `16:00`)** | Book `Swedish Massage` (`₱300` Happy Hour / `₱350` Regular) at `15:59` and at `16:00`. | `15:59` reserves **`₱300.00`**; `16:00` reserves **`₱350.00`** (Happy Hour ends exclusively at `4:00 PM`). |
+| **POS payment validation boundaries** | Checkout total is `₱500.00`. Submit `cash` with `499.99`, `cash` with `500.00`, and `ecash` with `550.00`. | `cash 499.99` is **rejected** (`"Amount paid is less than the total."`); `cash 500.00` is **accepted** with `change_amount = 0.00`; `ecash 550.00` is **rejected** (`"E-cash amount paid must equal the total."`). |
+
 ## Run with Docker
 
 Docker Desktop (Windows or macOS) or Docker Engine with Docker Compose must be running. The first build may take several minutes while dependencies and frontend assets are installed.
