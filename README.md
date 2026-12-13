@@ -155,7 +155,7 @@ Then run:
 php artisan migrate --seed
 ```
 
-The default `DatabaseSeeder` creates the configured Admin and Cashier accounts and the spa menu (`SpaMenuSeeder`), and seeds the 8 demo therapists and 14-day schedules only in `local` and `testing` environments (never in `production`). It does not create demo accounts or sample customers. Run `php artisan db:seed --class=DemoSeeder` only for a local/demo database. Do not run that command in production.
+The default `DatabaseSeeder` creates the configured Admin and Cashier accounts and the spa menu (`SpaMenuSeeder`), and seeds the 8 demo therapists, 14-day schedules, and 5 sample customers (`CustomerSeeder`) only in `local` and `testing` environments (never in `production`). It does not create demo login accounts in any environment. Run `php artisan db:seed --class=DemoSeeder` only for a local/demo database. Do not run that command in production.
 
 ## Tests and frontend build
 
