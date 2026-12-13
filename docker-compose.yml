@@ -11,9 +11,9 @@ services:
       DB_CONNECTION: mysql
       DB_HOST: db
       DB_PORT: 3306
-      DB_DATABASE: chillax_spa
-      DB_USERNAME: root
-      DB_PASSWORD: secret
+      DB_DATABASE: ${DB_DATABASE:-chillax_spa}
+      DB_USERNAME: ${DB_USERNAME:-root}
+      DB_PASSWORD: ${DB_PASSWORD:-secret}
       INITIAL_ADMIN_NAME: "Spa Administrator"
       INITIAL_ADMIN_USERNAME: admin
       INITIAL_ADMIN_EMAIL: admin@example.test
@@ -29,10 +29,10 @@ services:
   db:
     image: mysql:8.4
     environment:
-      MYSQL_ROOT_PASSWORD: secret
-      MYSQL_DATABASE: chillax_spa
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-secret}
+      MYSQL_DATABASE: ${DB_DATABASE:-chillax_spa}
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-psecret"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\""]
       interval: 5s
       timeout: 5s
       retries: 30
