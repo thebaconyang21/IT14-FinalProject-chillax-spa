@@ -28,7 +28,7 @@ All core spa policies are configured in [`config/spa.php`](config/spa.php) and e
 - **Price Lock (`reserved_price`):** Appointments record `reserved_price` when booked, and POS checkout honors that reserved price even if menu prices change later.
 - **Schedule & Booking Conflict Detection:** A therapist is available only if active, scheduled to cover the entire `[start, end]` slot (`schedule_start <= start` and `schedule_end >= end`), not `off_duty` for same-day/walk-in service, and free of overlapping non-`cancelled` appointments (`existing_start < end && existing_end > start`). Because overlap uses strict inequality, **back-to-back appointments** (one starting at the exact minute another ends) are **allowed**.
 - **Appointment Status Workflow:** Advance appointments start as `pending` and progress through `pending` → `confirmed` → `arrived` → `in_service` → `completed` (or `cancelled` from any non-terminal state). Edits are allowed only while `pending` or `confirmed`. Walk-ins start immediately in `in_service`.
-- **Combo & Add-On Rule:** `Combo (Swedish Massage + 1 Add-on)` requires at least one add-on; the first selected add-on is priced at `₱0.00` and any extra add-ons are billed at their regular add-on price.
+- **Combo & Add-On Rule:** Services marked as combo in Service Management require at least one add-on; the first selected add-on is priced at `₱0.00` and any extra add-ons are billed at their regular add-on price. Combo behavior is independent of the service name.
 - **POS Payment Rules:**
   - **Cash:** `amount_paid` must be greater than or equal to `total_amount` (`change_amount = amount_paid - total_amount`).
   - **E-Cash:** `amount_paid` must equal `total_amount` (`change_amount = 0.00`); underpayments and overpayments are rejected.

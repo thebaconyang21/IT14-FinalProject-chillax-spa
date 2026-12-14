@@ -18,6 +18,7 @@ class Service extends Model
 
     protected $fillable = [
         'service_name',
+        'is_combo',
         'duration',
         'happy_hour_price',
         'regular_price',
@@ -28,6 +29,7 @@ class Service extends Model
     {
         return [
             'is_active' => 'boolean',
+            'is_combo' => 'boolean',
         ];
     }
 

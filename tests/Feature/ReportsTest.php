@@ -69,6 +69,47 @@ class ReportsTest extends TestCase
         }
     }
 
+    public function test_top_services_report_uses_the_service_name_saved_on_the_transaction(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $customer = Customer::create(['customer_name' => 'Snapshot Report Customer']);
+        $service = Service::create([
+            'service_name' => 'Original Report Service',
+            'duration' => 60,
+            'regular_price' => 500,
+        ]);
+        $therapist = Therapist::create(['therapist_name' => 'Snapshot Report Therapist']);
+        $transaction = Transaction::create([
+            'customer_id' => $customer->id,
+            'user_id' => $admin->id,
+            'transaction_date' => '2026-11-30 04:00:00',
+            'total_amount' => 500,
+            'amount_paid' => 500,
+            'change_amount' => 0,
+            'payment_method' => 'cash',
+            'payment_status' => 'paid',
+        ]);
+        TransactionDetail::create([
+            'transaction_id' => $transaction->id,
+            'service_id' => $service->id,
+            'service_name_snapshot' => 'Original Report Service',
+            'therapist_id' => $therapist->id,
+            'service_price' => 500,
+            'quantity' => 1,
+            'subtotal' => 500,
+        ]);
+        $service->update(['service_name' => 'Renamed Catalog Service']);
+
+        $response = $this->actingAs($admin)->get(route('reports', [
+            'period' => 'daily',
+            'date' => '2026-11-30',
+        ]));
+
+        $response->assertOk()
+            ->assertViewIs('reports');
+        $this->assertSame('Original Report Service', $response->viewData('topServices')->first()->service_name);
+    }
+
     #[DataProvider('reportPeriods')]
     public function test_admin_can_export_accurate_period_totals_as_csv(
         string $period,

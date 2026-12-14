@@ -62,7 +62,7 @@
                     <div class="grid gap-3 sm:grid-cols-2">
                         <label class="text-xs font-medium text-ink/70">Service
                             <select name="lines[0][service_id]" class="line-service mt-1 h-11 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm" @if($appointment) disabled @endif>
-                                <option value="">Select service</option>@foreach ($services as $service)<option value="{{ $service->id }}" data-name="{{ $service->service_name }}" data-duration="{{ $service->duration }}" data-price="{{ $appointment && $appointment->service_id === $service->id ? $appointment->reserved_price : ($service->current_price ?? '') }}" data-default-price="{{ $appointment && $appointment->service_id === $service->id ? $appointment->reserved_price : ($service->current_price ?? '') }}" data-offered="{{ $service->current_price !== null ? '1' : '0' }}" @selected($appointment?->service_id === $service->id || old('lines.0.service_id') == $service->id) @disabled($service->current_price === null && ! $appointment)>{{ $service->service_name }} · {{ $service->duration }} min · {{ $service->current_price === null ? 'Not offered now' : '₱'.number_format($service->current_price, 2) }}</option>@endforeach
+                                <option value="">Select service</option>@foreach ($services as $service)                                <option value="{{ $service->id }}" data-name="{{ $service->service_name }}" data-combo="{{ $service->is_combo ? 'true' : 'false' }}" data-duration="{{ $service->duration }}" data-price="{{ $appointment && $appointment->service_id === $service->id ? $appointment->reserved_price : ($service->current_price ?? '') }}" data-default-price="{{ $appointment && $appointment->service_id === $service->id ? $appointment->reserved_price : ($service->current_price ?? '') }}" data-offered="{{ $service->current_price !== null ? '1' : '0' }}" @selected($appointment?->service_id === $service->id || old('lines.0.service_id') == $service->id) @disabled($service->current_price === null && ! $appointment)>{{ $service->service_name }} · {{ $service->duration }} min · {{ $service->current_price === null ? 'Not offered now' : '₱'.number_format($service->current_price, 2) }}</option>@endforeach
                             </select>
                             @if($appointment)<input type="hidden" name="lines[0][service_id]" value="{{ $appointment->service_id }}">@endif
                         </label>
@@ -72,17 +72,26 @@
                         </label>
                     </div>
                     @unless($appointment)<div class="service-cards mt-3 grid gap-2 sm:grid-cols-2">@foreach ($services as $service)<button type="button" data-service-card="{{ $service->id }}" @disabled($service->current_price === null) class="rounded-lg border border-maroon/15 bg-white p-3 text-left text-xs transition hover:border-gold disabled:cursor-not-allowed disabled:opacity-50"><span class="block font-semibold text-ink">{{ $service->service_name }}</span><span class="mt-1 block text-ink/55">{{ $service->duration }} min · {{ $service->current_price === null ? 'Not offered now' : '₱'.number_format($service->current_price, 2) }}</span></button>@endforeach</div>@endunless
-                    <div class="mt-4"><p class="mb-2 text-xs font-medium text-ink/70">Add-ons</p><div class="grid gap-2 sm:grid-cols-2">@foreach ($addons as $addon)<label class="flex items-center justify-between gap-2 rounded-lg border border-maroon/10 bg-white px-3 py-2 text-xs"><span class="flex items-center gap-2"><input type="checkbox" name="lines[0][addons][]" value="{{ $addon->id }}" data-addon-price="{{ $addon->price }}" data-addon-name="{{ $addon->addon_name }}" class="line-addon rounded border-maroon/30 text-maroon" @checked(in_array($addon->id, old('lines.0.addons', [])))><span>{{ $addon->addon_name }}</span></span><span>₱{{ number_format($addon->price, 2) }}</span></label>@endforeach</div></div>
+                    <div class="mt-4"><p class="mb-2 text-xs font-medium text-ink/70">Add-ons</p><div class="grid gap-2 sm:grid-cols-2">
+                        @foreach ($addons as $addon)
+                            @php
+                                $appointmentAddon = $appointment?->addons->firstWhere('id', $addon->id);
+                                $posAddonPrice = $appointmentAddon?->pivot->addon_price ?? $addon->price;
+                                $posAddonIncluded = (bool) ($appointmentAddon?->pivot->is_included ?? false);
+                            @endphp
+                            <label class="flex items-center justify-between gap-2 rounded-lg border border-maroon/10 bg-white px-3 py-2 text-xs"><span class="flex items-center gap-2"><input type="checkbox" name="lines[0][addons][]" value="{{ $addon->id }}" data-addon-price="{{ $posAddonPrice }}" data-addon-default-price="{{ $addon->price }}" data-addon-included="{{ $posAddonIncluded ? 'true' : 'false' }}" data-addon-name="{{ $addon->addon_name }}" class="line-addon rounded border-maroon/30 text-maroon" @checked(in_array($addon->id, old('lines.0.addons', [])))><span>{{ $addon->addon_name }}</span></span><span>₱{{ number_format($posAddonPrice, 2) }}</span></label>
+                        @endforeach
+                    </div></div>
                 </div>
             </div>
-            <template id="line-template"><div class="pos-line rounded-xl border border-maroon/10 bg-cream/30 p-4" data-line="__INDEX__"><div class="mb-3 flex items-center justify-between"><span class="line-heading text-sm font-semibold text-maroon"></span><button type="button" class="remove-line text-xs text-red-600">Remove</button></div><div class="grid gap-3 sm:grid-cols-2"><label class="text-xs font-medium text-ink/70">Service<select name="lines[__INDEX__][service_id]" class="line-service mt-1 h-11 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm"><option value="">Select service</option>@foreach ($services as $service)<option value="{{ $service->id }}" data-name="{{ $service->service_name }}" data-duration="{{ $service->duration }}" data-price="{{ $service->current_price ?? '' }}" data-offered="{{ $service->current_price !== null ? '1' : '0' }}" @disabled($service->current_price === null)>{{ $service->service_name }} · {{ $service->duration }} min · {{ $service->current_price === null ? 'Not offered now' : '₱'.number_format($service->current_price, 2) }}</option>@endforeach</select></label><label class="text-xs font-medium text-ink/70">Therapist<select name="lines[__INDEX__][therapist_id]" class="line-therapist mt-1 h-11 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm"><option value="">Select therapist</option>@foreach ($therapists as $therapist)<option value="{{ $therapist->id }}">{{ $therapist->therapist_name }}</option>@endforeach</select></label></div><div class="service-cards mt-3 grid gap-2 sm:grid-cols-2">@foreach ($services as $service)<button type="button" data-service-card="{{ $service->id }}" @disabled($service->current_price === null) class="rounded-lg border border-maroon/15 bg-white p-3 text-left text-xs transition hover:border-gold disabled:cursor-not-allowed disabled:opacity-50"><span class="block font-semibold text-ink">{{ $service->service_name }}</span><span class="mt-1 block text-ink/55">{{ $service->duration }} min · {{ $service->current_price === null ? 'Not offered now' : '₱'.number_format($service->current_price, 2) }}</span></button>@endforeach</div><div class="mt-4"><p class="mb-2 text-xs font-medium text-ink/70">Add-ons</p><div class="grid gap-2 sm:grid-cols-2">@foreach ($addons as $addon)<label class="flex items-center justify-between gap-2 rounded-lg border border-maroon/10 bg-white px-3 py-2 text-xs"><span class="flex items-center gap-2"><input type="checkbox" name="lines[__INDEX__][addons][]" value="{{ $addon->id }}" data-addon-price="{{ $addon->price }}" data-addon-name="{{ $addon->addon_name }}" class="line-addon rounded border-maroon/30 text-maroon"><span>{{ $addon->addon_name }}</span></span><span>₱{{ number_format($addon->price, 2) }}</span></label>@endforeach</div></div></div></template>
+            <template id="line-template"><div class="pos-line rounded-xl border border-maroon/10 bg-cream/30 p-4" data-line="__INDEX__"><div class="mb-3 flex items-center justify-between"><span class="line-heading text-sm font-semibold text-maroon"></span><button type="button" class="remove-line text-xs text-red-600">Remove</button></div><div class="grid gap-3 sm:grid-cols-2"><label class="text-xs font-medium text-ink/70">Service<select name="lines[__INDEX__][service_id]" class="line-service mt-1 h-11 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm"><option value="">Select service</option>@foreach ($services as $service)<option value="{{ $service->id }}" data-name="{{ $service->service_name }}" data-combo="{{ $service->is_combo ? 'true' : 'false' }}" data-duration="{{ $service->duration }}" data-price="{{ $service->current_price ?? '' }}" data-offered="{{ $service->current_price !== null ? '1' : '0' }}" @disabled($service->current_price === null)>{{ $service->service_name }} · {{ $service->duration }} min · {{ $service->current_price === null ? 'Not offered now' : '₱'.number_format($service->current_price, 2) }}</option>@endforeach</select></label><label class="text-xs font-medium text-ink/70">Therapist<select name="lines[__INDEX__][therapist_id]" class="line-therapist mt-1 h-11 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm"><option value="">Select therapist</option>@foreach ($therapists as $therapist)<option value="{{ $therapist->id }}">{{ $therapist->therapist_name }}</option>@endforeach</select></label></div><div class="service-cards mt-3 grid gap-2 sm:grid-cols-2">@foreach ($services as $service)<button type="button" data-service-card="{{ $service->id }}" @disabled($service->current_price === null) class="rounded-lg border border-maroon/15 bg-white p-3 text-left text-xs transition hover:border-gold disabled:cursor-not-allowed disabled:opacity-50"><span class="block font-semibold text-ink">{{ $service->service_name }}</span><span class="mt-1 block text-ink/55">{{ $service->duration }} min · {{ $service->current_price === null ? 'Not offered now' : '₱'.number_format($service->current_price, 2) }}</span></button>@endforeach</div><div class="mt-4"><p class="mb-2 text-xs font-medium text-ink/70">Add-ons</p><div class="grid gap-2 sm:grid-cols-2">@foreach ($addons as $addon)<label class="flex items-center justify-between gap-2 rounded-lg border border-maroon/10 bg-white px-3 py-2 text-xs"><span class="flex items-center gap-2"><input type="checkbox" name="lines[__INDEX__][addons][]" value="{{ $addon->id }}" data-addon-price="{{ $addon->price }}" data-addon-default-price="{{ $addon->price }}" data-addon-included="false" data-addon-name="{{ $addon->addon_name }}" class="line-addon rounded border-maroon/30 text-maroon"><span>{{ $addon->addon_name }}</span></span><span>₱{{ number_format($addon->price, 2) }}</span></label>@endforeach</div></div></div></template>
         </section>
     </div>
 
     <aside class="space-y-5">
         <section class="rounded-xl border border-maroon/10 bg-white p-4 shadow-sm sm:p-5"><h2 class="text-base font-semibold text-ink">Order Summary</h2><div id="summary-lines" class="mt-4 space-y-3 text-sm"><p class="text-ink/50">Choose a service to begin.</p></div><div class="mt-4 flex justify-between border-t border-maroon/10 pt-4 text-lg font-bold text-maroon"><span>Total</span><span id="total-display">₱0.00</span></div>
             <div class="mt-5 space-y-3"><label class="block text-sm font-medium text-ink">Payment method<select id="payment-method" name="payment_method" class="mt-1 h-11 w-full rounded-lg border border-maroon/15 bg-white px-3"><option value="cash" @selected(old('payment_method', 'cash') === 'cash')>Cash</option><option value="ecash" @selected(old('payment_method') === 'ecash')>E-cash</option></select></label><label class="block text-sm font-medium text-ink">Amount Paid<input id="amount-paid" name="amount_paid" type="number" min="0" step="0.01" value="{{ old('amount_paid', '0.00') }}" class="mt-1 h-11 w-full rounded-lg border border-maroon/15 px-3"></label><div id="short-warning" class="hidden rounded-lg bg-red-50 p-3 text-sm font-medium text-red-700">Amount paid is less than the total.</div><div class="flex justify-between rounded-lg bg-cream/70 px-3 py-3 text-sm"><span>Change</span><strong id="change-display">₱0.00</strong></div></div>
-            <button id="process-payment" type="submit" class="mt-5 w-full rounded-lg bg-maroon px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-maroon/90 disabled:cursor-not-allowed disabled:opacity-50">Process Payment</button><button type="button" disabled class="mt-2 w-full rounded-lg border border-maroon/15 px-4 py-3 text-sm font-semibold text-ink/40">Print Receipt</button>
+            <button id="process-payment" type="submit" class="mt-5 w-full rounded-lg bg-maroon px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-maroon/90 disabled:cursor-not-allowed disabled:opacity-50">Process Payment</button><p class="mt-2 text-center text-xs text-ink/55">Printable receipt opens after payment.</p>
         </section>
     </aside>
 </form>
@@ -99,7 +108,6 @@
     const appointmentSelection = document.getElementById('appointment-selection');
     const customerAppointmentSelect = document.getElementById('customer-appointment');
     const posAppointments = @json($posAppointments);
-    const includedCombo = 'Combo (Swedish Massage + 1 Add-on)';
     let nextIndex = 1;
     const money = value => '₱' + Number(value || 0).toLocaleString('en-PH', {minimumFractionDigits: 2, maximumFractionDigits: 2});
     const selectedOption = element => element?.selectedOptions?.[0];
@@ -156,7 +164,12 @@
         line.querySelector('.line-therapist').disabled = false;
         line.querySelector('.line-therapist').value = '';
         line.querySelectorAll('[data-pos-appointment-field]').forEach(field => field.remove());
-        line.querySelectorAll('.line-addon').forEach(box => box.checked = false);
+        line.querySelectorAll('.line-addon').forEach(box => {
+            box.checked = false;
+            box.dataset.addonPrice = box.dataset.addonDefaultPrice;
+            box.dataset.addonIncluded = 'false';
+            box.closest('label').lastElementChild.textContent = money(box.dataset.addonDefaultPrice);
+        });
         line.querySelector('.remove-line')?.classList.remove('hidden');
         document.getElementById('add-line').disabled = false;
         document.getElementById('add-line').classList.remove('opacity-50');
@@ -185,8 +198,12 @@
         }
         service.dataset.price = String(appointment.reserved_price);
         service.disabled = false;
+        const includedAddonIds = (appointment.included_addon_ids || []).map(String);
         line.querySelectorAll('.line-addon').forEach(box => {
             box.checked = appointment.addon_ids.map(String).includes(box.value);
+            box.dataset.addonPrice = String(appointment.addon_prices?.[box.value] ?? box.dataset.addonDefaultPrice);
+            box.dataset.addonIncluded = String(includedAddonIds.includes(box.value));
+            box.closest('label').lastElementChild.textContent = money(box.dataset.addonPrice);
         });
         setAppointmentField(line, 'service', '.line-service', appointment.service_id);
         setAppointmentField(line, 'therapist', '.line-therapist', appointment.therapist_id);
@@ -208,10 +225,11 @@
             const name = service?.dataset.name;
             const price = Number(service?.dataset.price || 0);
             const selectedAddons = [...line.querySelectorAll('.line-addon:checked')];
-            const combo = name === includedCombo;
+            const combo = service?.dataset.combo === 'true';
             let addonsTotal = 0;
-            const addonRows = selectedAddons.map((box, addonIndex) => {
-                const included = combo && addonIndex === 0;
+            const includedAddon = selectedAddons.find(box => box.dataset.addonIncluded === 'true') || selectedAddons[0];
+            const addonRows = selectedAddons.map(box => {
+                const included = combo && box === includedAddon;
                 const addonPrice = included ? 0 : Number(box.dataset.addonPrice);
                 addonsTotal += addonPrice;
                 return `<div class="flex justify-between pl-3 text-xs text-ink/60"><span>${box.dataset.addonName}${included ? ' · Included' : ''}</span><span>${money(addonPrice)}</span></div>`;

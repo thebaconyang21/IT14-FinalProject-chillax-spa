@@ -9,6 +9,7 @@ use App\Http\Controllers\PosController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\TherapistController;
+use App\Http\Controllers\TherapistPortalController;
 use App\Http\Controllers\TherapistScheduleController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\UserController;
@@ -22,6 +23,23 @@ Route::middleware('guest')->group(function (): void {
 });
 
 Route::middleware('auth')->post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+Route::middleware(['auth', 'role:therapist'])->group(function (): void {
+    Route::get('/therapist/portal', [TherapistPortalController::class, 'index'])->name('therapist.portal');
+    Route::get('/therapist/commissions', [TherapistPortalController::class, 'commissions'])->name('therapist.commissions');
+    Route::post('/therapist/portal/schedules', [TherapistPortalController::class, 'storeSchedule'])
+        ->name('therapist.portal.schedules.store');
+    Route::put('/therapist/portal/schedules/{schedule}', [TherapistPortalController::class, 'updateSchedule'])
+        ->name('therapist.portal.schedules.update');
+    Route::delete('/therapist/portal/schedules/{schedule}', [TherapistPortalController::class, 'destroySchedule'])
+        ->name('therapist.portal.schedules.destroy');
+    Route::patch('/therapist/portal/availability', [TherapistPortalController::class, 'updateAvailability'])
+        ->name('therapist.portal.availability');
+    Route::patch('/therapist/portal/appointments/{appointment}/status', [TherapistPortalController::class, 'updateStatus'])
+        ->name('therapist.portal.appointments.status');
+    Route::patch('/therapist/portal/appointments/{appointment}/end-early', [TherapistPortalController::class, 'endEarly'])
+        ->name('therapist.portal.appointments.end-early');
+});
 
 Route::middleware(['auth', 'role:admin'])->group(function (): void {
     Route::get('/customers/import', [CustomerController::class, 'importForm'])->name('customers.import.form');
@@ -38,6 +56,7 @@ Route::middleware(['auth', 'role:admin,cashier'])->group(function (): void {
     Route::get('/appointments/{appointment}', [AppointmentController::class, 'show'])->name('appointments.show');
     Route::put('/appointments/{appointment}', [AppointmentController::class, 'update'])->name('appointments.update');
     Route::patch('/appointments/{appointment}/status', [AppointmentController::class, 'updateStatus'])->name('appointments.status');
+    Route::patch('/appointments/{appointment}/end-early', [AppointmentController::class, 'endEarly'])->name('appointments.end-early');
     Route::get('/customers', [CustomerController::class, 'index'])->name('customers');
     Route::post('/customers', [CustomerController::class, 'store'])->name('customers.store');
     Route::get('/customers/search', [CustomerController::class, 'search'])->name('customers.search');

@@ -13,6 +13,7 @@ use App\Models\User;
 use Database\Seeders\SpaMenuSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ServiceManagementTest extends TestCase
@@ -99,6 +100,7 @@ class ServiceManagementTest extends TestCase
 
         $this->actingAs($admin)->post(route('services.store'), [
             'service_name' => 'New Massage',
+            'is_combo' => true,
             'duration' => 60,
             'happy_hour_price' => 300,
             'regular_price' => 350,
@@ -107,6 +109,7 @@ class ServiceManagementTest extends TestCase
 
         $service = Service::query()->where('service_name', 'New Massage')->firstOrFail();
         $this->assertModelExists($service);
+        $this->assertTrue($service->is_combo);
 
         $this->actingAs($admin)->put(route('services.update', $service), [
             'service_name' => 'Updated Massage',
@@ -119,6 +122,7 @@ class ServiceManagementTest extends TestCase
         $this->assertDatabaseHas('services', [
             'id' => $service->id,
             'service_name' => 'Updated Massage',
+            'is_combo' => false,
             'duration' => 90,
             'happy_hour_price' => null,
             'regular_price' => 425,
@@ -164,6 +168,51 @@ class ServiceManagementTest extends TestCase
             ->assertSessionHasErrors('happy_hour_price');
 
         $this->assertDatabaseMissing('services', ['service_name' => 'Negative Price Massage']);
+    }
+
+    #[DataProvider('unrepresentableServicePrices')]
+    public function test_service_writes_reject_prices_the_database_cannot_represent(string $operation, string $price): void
+    {
+        $admin = $this->admin();
+        $service = Service::create([
+            'service_name' => 'Existing Massage',
+            'duration' => 60,
+            'happy_hour_price' => 300,
+            'regular_price' => 350,
+        ]);
+        $payload = [
+            'service_name' => 'Submitted Massage',
+            'duration' => 60,
+            'happy_hour_price' => $price,
+            'regular_price' => 350,
+        ];
+
+        if ($operation === 'store') {
+            $response = $this->actingAs($admin)->from(route('services'))->post(route('services.store'), $payload);
+        } else {
+            $response = $this->actingAs($admin)->from(route('services'))->put(route('services.update', $service), $payload);
+        }
+
+        $response->assertRedirect(route('services'))
+            ->assertSessionHasErrors('happy_hour_price');
+
+        $this->assertDatabaseHas('services', [
+            'id' => $service->id,
+            'service_name' => 'Existing Massage',
+            'happy_hour_price' => 300,
+            'regular_price' => 350,
+        ]);
+        $this->assertDatabaseMissing('services', ['service_name' => 'Submitted Massage']);
+    }
+
+    public static function unrepresentableServicePrices(): array
+    {
+        return [
+            'store rejects fractional cents' => ['store', '300.001'],
+            'store rejects values beyond decimal precision' => ['store', '100000000'],
+            'update rejects fractional cents' => ['update', '300.001'],
+            'update rejects values beyond decimal precision' => ['update', '100000000'],
+        ];
     }
 
     public function test_service_with_appointment_history_can_be_deactivated_without_deleting_history(): void

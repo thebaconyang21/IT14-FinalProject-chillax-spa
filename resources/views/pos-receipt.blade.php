@@ -21,10 +21,10 @@
         <div class="space-y-4 border-b border-dashed border-maroon/30 py-4">
             @foreach ($transaction->details as $detail)
                 <div class="text-sm">
-                    <div class="flex justify-between gap-3 font-semibold"><span>{{ $detail->service->service_name }}</span><span>₱{{ number_format((float) $detail->service_price, 2) }}</span></div>
+                    <div class="flex justify-between gap-3 font-semibold"><span>{{ $detail->service_name_snapshot ?? $detail->service->service_name }}</span><span>₱{{ number_format((float) $detail->service_price, 2) }}</span></div>
                     <p class="mt-1 text-xs text-ink/60">Therapist: {{ $detail->therapist->therapist_name }}</p>
                     @foreach ($detail->addons as $detailAddon)
-                        <div class="mt-1 flex justify-between gap-3 pl-3 text-xs text-ink/65"><span>{{ $detailAddon->addon->addon_name }}</span><span>{{ (float) $detailAddon->addon_price === 0.0 ? 'Included' : '₱'.number_format((float) $detailAddon->addon_price, 2) }}</span></div>
+                        <div class="mt-1 flex justify-between gap-3 pl-3 text-xs text-ink/65"><span>{{ $detailAddon->addon_name_snapshot ?? $detailAddon->addon->addon_name }}</span><span>{{ (float) $detailAddon->addon_price === 0.0 ? 'Included' : '₱'.number_format((float) $detailAddon->addon_price, 2) }}</span></div>
                     @endforeach
                 </div>
             @endforeach

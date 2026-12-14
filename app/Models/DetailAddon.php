@@ -10,6 +10,7 @@ class DetailAddon extends Model
     protected $fillable = [
         'transaction_detail_id',
         'addon_id',
+        'addon_name_snapshot',
         'addon_price',
     ];
 

@@ -41,6 +41,7 @@ class UserManagementTest extends TestCase
             ->assertSee('Search Staff 01')
             ->assertSee('Search Staff 10')
             ->assertDontSee('Search Staff 11')
+            ->assertSee('value="therapist"', false)
             ->assertSee('value="Search Staff"', false)
             ->assertSee('value="cashier"', false)
             ->assertSee('search=Search%20Staff', false)
@@ -113,6 +114,118 @@ class UserManagementTest extends TestCase
 
         $this->assertDatabaseHas('users', ['id' => $user->id, 'is_active' => false]);
         $this->assertModelExists($user);
+    }
+
+    public function test_admin_can_create_a_therapist_login_linked_to_a_profile(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $therapist = Therapist::create(['therapist_name' => 'Maya Therapist']);
+
+        $this->actingAs($admin)->post(route('users.store'), [
+            'name' => 'Maya Login',
+            'username' => 'maya_therapist',
+            'password' => 'therapist-password',
+            'password_confirmation' => 'therapist-password',
+            'role' => 'therapist',
+            'therapist_id' => $therapist->id,
+        ])->assertRedirect(route('users'))
+            ->assertSessionHas('success', 'User created successfully.');
+
+        $user = User::query()->where('username', 'maya_therapist')->firstOrFail();
+        $linkedTherapist = $therapist->fresh();
+
+        $this->assertTrue($user->isTherapist());
+        $this->assertSame($therapist->id, $user->therapist->id);
+        $this->assertSame($user->id, $linkedTherapist->user->id);
+        $this->assertModelExists($user);
+    }
+
+    public function test_therapist_role_requires_a_profile_selection(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->from(route('users'))
+            ->post(route('users.store'), [
+                'name' => 'Unlinked Therapist',
+                'username' => 'unlinked_therapist',
+                'password' => 'therapist-password',
+                'password_confirmation' => 'therapist-password',
+                'role' => 'therapist',
+            ])
+            ->assertRedirect(route('users'))
+            ->assertSessionHasErrors('therapist_id');
+
+        $this->assertDatabaseMissing('users', ['username' => 'unlinked_therapist']);
+    }
+
+    public function test_admin_can_change_a_therapist_profile_link_and_unlink_when_demoting_the_account(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $user = User::factory()->create([
+            'role' => 'therapist',
+            'username' => 'therapist_login',
+        ]);
+        $previousTherapist = Therapist::create(['therapist_name' => 'Previous Profile']);
+        $replacementTherapist = Therapist::create(['therapist_name' => 'Replacement Profile']);
+        $previousTherapist->user()->associate($user);
+        $previousTherapist->save();
+        $userAttributes = [
+            'name' => $user->name,
+            'username' => $user->username,
+        ];
+
+        $this->actingAs($admin)->put(route('users.update', $user), [
+            ...$userAttributes,
+            'role' => 'therapist',
+            'therapist_id' => $replacementTherapist->id,
+        ])->assertRedirect(route('users'))
+            ->assertSessionHas('success', 'User updated successfully.');
+
+        $this->assertNull($previousTherapist->fresh()->user_id);
+        $this->assertSame($user->id, $replacementTherapist->fresh()->user_id);
+
+        $this->put(route('users.update', $user), [
+            ...$userAttributes,
+            'role' => 'cashier',
+        ])->assertRedirect(route('users'))
+            ->assertSessionHas('success', 'User updated successfully.');
+
+        $this->assertSame('cashier', $user->fresh()->role);
+        $this->assertNull($replacementTherapist->fresh()->user_id);
+    }
+
+    public function test_admin_cannot_assign_a_therapist_profile_already_linked_to_another_login(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $therapist = Therapist::create(['therapist_name' => 'Linked Therapist']);
+        $existingUser = User::factory()->create(['role' => 'therapist']);
+        $therapist->user()->associate($existingUser);
+        $therapist->save();
+
+        $this->actingAs($admin)
+            ->get(route('users'))
+            ->assertOk()
+            ->assertSee(
+                'value="'.$therapist->id.'" data-linked-user-id="'.$existingUser->id.'" disabled',
+                false,
+            );
+
+        $this->actingAs($admin)
+            ->from(route('users'))
+            ->post(route('users.store'), [
+                'name' => 'Duplicate Login',
+                'username' => 'duplicate.therapist',
+                'password' => 'therapist-password',
+                'password_confirmation' => 'therapist-password',
+                'role' => 'therapist',
+                'therapist_id' => $therapist->id,
+            ])
+            ->assertRedirect(route('users'))
+            ->assertSessionHasErrors('therapist_id');
+
+        $this->assertDatabaseMissing('users', ['username' => 'duplicate.therapist']);
+        $this->assertSame($existingUser->id, $therapist->fresh()->user->id);
     }
 
     public function test_store_validation_rejects_invalid_username_and_unconfirmed_password(): void

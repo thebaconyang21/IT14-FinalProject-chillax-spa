@@ -83,6 +83,7 @@
                             data-service-row
                             data-service-id="{{ $service->id }}"
                             data-service-name="{{ $service->service_name }}"
+                            data-is-combo="{{ $service->is_combo ? 'true' : 'false' }}"
                             data-duration="{{ $service->duration }}"
                             data-happy-price="{{ $service->happy_hour_price ?? '' }}"
                             data-regular-price="{{ $service->regular_price ?? '' }}"
@@ -106,12 +107,12 @@
                                 {{ $service->current_price === null ? 'Not offered now' : '₱'.number_format((float) $service->current_price, 2) }}
                             </td>
                             <td class="px-5 py-4">
-                                <div class="flex justify-end gap-2">
-                                    <button type="button" data-service-action="edit" data-confirm-edit data-record-name="{{ $service->service_name }}" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-maroon transition hover:border-gold hover:bg-gold/10">Edit</button>
+                                <div class="flex items-center justify-end gap-2 whitespace-nowrap">
+                                    <x-action-button icon="edit" variant="gold" data-service-action="edit" data-confirm-edit data-record-name="{{ $service->service_name }}">Edit Service</x-action-button>
                                     <form method="POST" action="{{ route('services.toggle', $service) }}" @if ($service->is_active) data-confirm-delete data-confirm-message="Archive this service?" @endif>
                                         @csrf
                                         @method('PATCH')
-                                        <button type="submit" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-maroon transition hover:border-gold hover:bg-gold/10">{{ $service->is_active ? 'Deactivate' : 'Activate' }}</button>
+                                        <x-action-button type="submit" icon="{{ $service->is_active ? 'toggle-off' : 'toggle-on' }}" variant="{{ $service->is_active ? 'amber' : 'emerald' }}">{{ $service->is_active ? 'Deactivate Service' : 'Activate Service' }}</x-action-button>
                                     </form>
                                 </div>
                             </td>
@@ -155,12 +156,12 @@
                             </td>
                             <td class="whitespace-nowrap px-5 py-4 text-right font-medium text-maroon">₱{{ number_format((float) $addon->price, 2) }}</td>
                             <td class="px-5 py-4">
-                                <div class="flex justify-end gap-2">
-                                    <button type="button" data-addon-action="edit" data-confirm-edit data-record-name="{{ $addon->addon_name }}" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-maroon transition hover:border-gold hover:bg-gold/10">Edit</button>
+                                <div class="flex items-center justify-end gap-2 whitespace-nowrap">
+                                    <x-action-button icon="edit" variant="gold" data-addon-action="edit" data-confirm-edit data-record-name="{{ $addon->addon_name }}">Edit Add-on</x-action-button>
                                     <form method="POST" action="{{ route('addons.toggle', $addon) }}" @if ($addon->is_active) data-confirm-delete data-confirm-message="Archive this add-on?" @endif>
                                         @csrf
                                         @method('PATCH')
-                                        <button type="submit" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-maroon transition hover:border-gold hover:bg-gold/10">{{ $addon->is_active ? 'Deactivate' : 'Activate' }}</button>
+                                        <x-action-button type="submit" icon="{{ $addon->is_active ? 'toggle-off' : 'toggle-on' }}" variant="{{ $addon->is_active ? 'amber' : 'emerald' }}">{{ $addon->is_active ? 'Deactivate Add-on' : 'Activate Add-on' }}</x-action-button>
                                     </form>
                                 </div>
                             </td>
@@ -190,6 +191,10 @@
             <form id="service-form" method="POST" action="{{ route('services.store') }}" class="space-y-4 p-5 sm:p-6">
                 @csrf
                 <input id="service-id" name="service_id" type="hidden" value="{{ old('service_id') }}">
+                <label class="flex items-start gap-3 rounded-lg bg-cream/60 p-3 text-sm text-ink">
+                    <input id="service-is-combo" name="is_combo" type="checkbox" value="1" @checked((bool) old('is_combo', false)) class="mt-0.5 rounded border-maroon/30 text-maroon focus:ring-gold">
+                    <span><span class="block font-medium">Combo service</span><span class="mt-0.5 block text-xs text-ink/60">Requires at least one selected add-on; the first selected add-on is included.</span></span>
+                </label>
                 <div>
                     <label for="service-name" class="mb-1.5 block text-sm font-medium text-ink">Service Name</label>
                     <input id="service-name" name="service_name" type="text" value="{{ old('service_name') }}" required maxlength="100" class="h-11 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink outline-none focus:border-gold focus:ring-2 focus:ring-gold/25">
@@ -301,6 +306,7 @@
             document.getElementById('service-id').value = service?.id ?? '';
             document.getElementById('service-modal-title').textContent = service ? 'Edit Service' : 'Add Service';
             document.getElementById('service-name').value = service?.name ?? '';
+            document.getElementById('service-is-combo').checked = service?.isCombo ?? false;
             document.getElementById('service-duration').value = service?.duration ?? '';
             document.getElementById('happy-hour-price').value = service?.happyHourPrice ?? '';
             document.getElementById('regular-price').value = service?.regularPrice ?? '';
@@ -343,6 +349,7 @@
             openServiceEditor({
                 id: row.dataset.serviceId,
                 name: row.dataset.serviceName,
+                isCombo: row.dataset.isCombo === 'true',
                 duration: row.dataset.duration,
                 happyHourPrice: row.dataset.happyPrice,
                 regularPrice: row.dataset.regularPrice,
@@ -365,24 +372,30 @@
             });
         });
 
-        document.addEventListener('keydown', (event) => {
+        const handleServiceKeydown = (event) => {
             if (event.key === 'Escape') {
                 setModalOpen(serviceModal, false);
                 setModalOpen(addonModal, false);
             }
-        });
+        };
+        document.addEventListener('keydown', handleServiceKeydown);
+        document.addEventListener('app:page-unloading', () => {
+            document.removeEventListener('keydown', handleServiceKeydown);
+        }, {once: true});
 
-        @if ($errors->hasAny(['service_name', 'duration', 'happy_hour_price', 'regular_price']))
+        @if ($errors->hasAny(['service_name', 'is_combo', 'duration', 'happy_hour_price', 'regular_price']))
             const failedServiceRow = findServiceRow(@js(old('service_id')));
 
             openServiceEditor(failedServiceRow ? {
                 id: failedServiceRow.dataset.serviceId,
                 name: failedServiceRow.dataset.serviceName,
+                isCombo: failedServiceRow.dataset.isCombo === 'true',
                 duration: failedServiceRow.dataset.duration,
                 happyHourPrice: failedServiceRow.dataset.happyPrice,
                 regularPrice: failedServiceRow.dataset.regularPrice,
             } : null);
             document.getElementById('service-name').value = @js(old('service_name', ''));
+            document.getElementById('service-is-combo').checked = @js((bool) old('is_combo', false));
             document.getElementById('service-duration').value = @js(old('duration', ''));
             document.getElementById('happy-hour-price').value = @js(old('happy_hour_price', ''));
             document.getElementById('regular-price').value = @js(old('regular_price', ''));

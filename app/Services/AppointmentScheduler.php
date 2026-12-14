@@ -115,7 +115,9 @@ class AppointmentScheduler
 
             $existingStart = Carbon::parse($date.' '.$appointment->appointment_time);
             $duration = (int) ($appointment->getAttribute('service_duration') ?? $appointment->service->duration);
-            $existingEnd = $existingStart->copy()->addMinutes($duration);
+            $existingEnd = $appointment->actual_ended_at !== null
+                ? Carbon::parse($appointment->actual_ended_at)
+                : $existingStart->copy()->addMinutes($duration);
 
             if ($existingStart->lt($end) && $existingEnd->gt($start)) {
                 return true;

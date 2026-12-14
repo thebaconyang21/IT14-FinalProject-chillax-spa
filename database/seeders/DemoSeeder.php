@@ -40,6 +40,7 @@ class DemoSeeder extends Seeder
         $this->call([
             SpaMenuSeeder::class,
             TherapistSeeder::class,
+            TherapistAccountSeeder::class,
             TherapistScheduleSeeder::class,
             CustomerSeeder::class,
         ]);

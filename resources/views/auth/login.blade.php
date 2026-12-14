@@ -8,9 +8,33 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Nunito+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        (() => {
+            const applySavedTheme = () => {
+                const theme = localStorage.getItem('theme') ?? localStorage.getItem('chillax-theme');
+
+                document.documentElement.classList.toggle('dark', theme === 'dark');
+
+                if (theme !== null && localStorage.getItem('theme') === null) {
+                    localStorage.setItem('theme', theme);
+                }
+            };
+
+            applySavedTheme();
+            document.addEventListener('turbo:load', applySavedTheme);
+            document.addEventListener('livewire:navigated', applySavedTheme);
+        })();
+    </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-maroon font-sans text-ink antialiased">
+    <button id="theme-toggle" type="button" class="fixed right-4 top-4 z-10 inline-flex min-h-9 items-center gap-2 rounded-full px-2.5 py-1 text-xs font-semibold text-white/90 transition hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-gold" aria-label="Switch to dark mode" aria-pressed="false">
+        <span class="flex h-7 w-7 items-center justify-center rounded-full border border-gold/35 bg-gold/10 text-gold" aria-hidden="true">
+            <svg data-theme-icon="moon" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></svg>
+            <svg data-theme-icon="sun" class="hidden h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+        </span>
+        <span id="theme-toggle-label">Dark mode</span>
+    </button>
     <main class="relative flex min-h-screen items-start justify-center overflow-hidden bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-gold/10 via-maroon to-maroon px-4 py-10 sm:px-6">
         <div class="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full border border-gold/10" aria-hidden="true"></div>
         <div class="pointer-events-none absolute -bottom-36 -right-24 h-96 w-96 rounded-full border border-gold/10" aria-hidden="true"></div>
@@ -49,7 +73,7 @@
                             <label for="password" class="mb-2 block text-sm font-medium text-ink">Password</label>
                             <div class="relative">
                                 <svg class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-maroon/55" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg>
-                                <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" class="h-12 w-full rounded-xl border border-maroon/15 bg-white pl-11 pr-12 text-sm text-ink outline-none transition placeholder:text-ink/40 focus:border-gold focus:ring-2 focus:ring-gold/25">
+                                <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" class="login-password-input h-12 w-full rounded-xl border border-maroon/15 bg-white pl-11 pr-12 text-sm text-ink outline-none transition placeholder:text-ink/40 focus:border-gold focus:ring-2 focus:ring-gold/25">
                                 <button id="password-toggle" type="button" class="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center rounded-r-xl text-maroon/60 transition hover:text-maroon focus:outline-none focus:ring-2 focus:ring-inset focus:ring-gold" aria-label="Show password" aria-pressed="false">
                                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
                                 </button>

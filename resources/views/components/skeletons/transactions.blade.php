@@ -1,0 +1,6 @@
+<div class="space-y-5" aria-hidden="true">
+    <div class="mb-7 space-y-3"><div class="skeleton-block h-12 w-80 max-w-full rounded-lg"></div><div class="skeleton-block h-4 w-72 rounded"></div></div>
+    <section class="mb-5 rounded-xl border border-maroon/10 bg-white p-4 shadow-sm"><div class="grid gap-3 lg:grid-cols-[minmax(220px,1.5fr)_repeat(2,minmax(150px,1fr))_minmax(150px,.8fr)_minmax(150px,.8fr)_auto]">@foreach (range(1, 6) as $field)<div class="skeleton-block h-11 rounded-lg"></div>@endforeach</div></section>
+    <section class="mb-5 grid gap-4 sm:grid-cols-2">@foreach (range(1, 2) as $card)<div class="rounded-xl border border-maroon/10 bg-white p-5 shadow-sm"><div class="skeleton-block h-3 w-28 rounded"></div><div class="skeleton-block mt-3 h-9 w-40 rounded"></div></div>@endforeach</section>
+    <section class="overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm"><div class="border-b border-maroon/10 px-5 py-4"><div class="skeleton-block h-5 w-40 rounded"></div><div class="skeleton-block mt-2 h-3 w-32 rounded"></div></div><div class="overflow-hidden p-4"><div class="skeleton-block mb-4 h-9 rounded"></div>@foreach (range(1, 7) as $row)<div class="skeleton-block mb-3 h-14 rounded"></div>@endforeach</div></section>
+</div>

@@ -41,7 +41,7 @@
     <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
             <h1 class="font-display text-5xl leading-tight text-maroon sm:text-6xl">Therapist &amp; Commission</h1>
-            <p class="mt-1 text-sm text-ink/65">Manage therapist availability, services, and weekly earnings.</p>
+            <p class="mt-1 text-sm text-ink/65">Manage spa therapists, duty schedules, and commission profiles.</p>
         </div>
         <button id="add-therapist" type="button" class="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-lg bg-gold px-4 py-2.5 text-sm font-semibold text-maroon shadow-sm transition hover:bg-gold/90 focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2 sm:self-auto">
             <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -152,13 +152,13 @@
                             <td class="whitespace-nowrap px-4 py-4 text-right font-medium text-ink">₱{{ number_format((float) $therapist->total_sales, 2) }}</td>
                             <td class="whitespace-nowrap px-4 py-4 text-right font-semibold text-maroon">₱{{ number_format((float) $therapist->commission, 2) }}</td>
                             <td class="px-4 py-4">
-                                <div class="flex justify-end gap-2">
-                                    <button type="button" data-therapist-action="view" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-maroon transition hover:border-gold hover:bg-gold/10">View</button>
-                                    <button type="button" data-therapist-action="edit" data-confirm-edit data-record-name="{{ $therapist->therapist_name }}" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-ink transition hover:border-gold hover:bg-gold/10">Edit</button>
+                                <div class="flex items-center justify-end gap-2 whitespace-nowrap">
+                                    <x-action-button icon="eye" variant="neutral" data-therapist-action="view">View Details</x-action-button>
+                                    <x-action-button icon="edit" variant="gold" data-therapist-action="edit" data-confirm-edit data-record-name="{{ $therapist->therapist_name }}">Edit Therapist</x-action-button>
                                     <form method="POST" action="{{ route('therapists.toggle', $therapist) }}" @if ($therapist->is_active) data-confirm-delete data-confirm-message="Archive this therapist?" @endif>
                                         @csrf
                                         @method('PATCH')
-                                        <button type="submit" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-maroon transition hover:border-gold hover:bg-gold/10">{{ $therapist->is_active ? 'Deactivate' : 'Activate' }}</button>
+                                        <x-action-button type="submit" icon="{{ $therapist->is_active ? 'toggle-off' : 'toggle-on' }}" variant="{{ $therapist->is_active ? 'amber' : 'emerald' }}">{{ $therapist->is_active ? 'Deactivate Therapist' : 'Activate Therapist' }}</x-action-button>
                                     </form>
                                 </div>
                             </td>
@@ -593,7 +593,7 @@
             }
         });
 
-        document.addEventListener('keydown', (event) => {
+        const handleTherapistKeydown = (event) => {
             if (event.key === 'Escape') {
                 if (!therapistModal.classList.contains('hidden')) {
                     setTherapistModalOpen(false);
@@ -601,7 +601,11 @@
                     setTherapistPanelOpen(false);
                 }
             }
-        });
+        };
+        document.addEventListener('keydown', handleTherapistKeydown);
+        document.addEventListener('app:page-unloading', () => {
+            document.removeEventListener('keydown', handleTherapistKeydown);
+        }, {once: true});
 
         @if ($errors->hasAny(['therapist_name', 'contact_number', 'availability_status']))
             openTherapistEditor({

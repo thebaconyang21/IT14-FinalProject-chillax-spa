@@ -177,7 +177,7 @@ class ClientReceptionTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-11-27 12:00:00', 'Asia/Manila'));
         $cashier = User::factory()->create(['role' => 'cashier']);
         $customer = $this->customer();
-        $service = $this->service(['service_name' => 'Combo (Swedish Massage + 1 Add-on)']);
+        $service = $this->service(['service_name' => 'Weekend Package', 'is_combo' => true]);
         $therapist = $this->therapist(['availability_status' => 'in_service']);
         $this->schedule($therapist, '2026-11-27');
         $addon = Addon::create(['addon_name' => 'Hot Stone', 'price' => 150]);

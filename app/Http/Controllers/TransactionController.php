@@ -101,11 +101,11 @@ class TransactionController extends Controller
             'cashier' => $transaction->user->name,
             'customer' => $transaction->customer->customer_name,
             'lines' => $transaction->details->map(fn ($detail): array => [
-                'service' => $detail->service->service_name,
+                'service' => $detail->service_name_snapshot ?? $detail->service->service_name,
                 'therapist' => $detail->therapist->therapist_name,
                 'service_price' => (float) $detail->service_price,
                 'addons' => $detail->addons->map(fn ($detailAddon): array => [
-                    'name' => $detailAddon->addon->addon_name,
+                    'name' => $detailAddon->addon_name_snapshot ?? $detailAddon->addon->addon_name,
                     'price' => (float) $detailAddon->addon_price,
                     'included' => (float) $detailAddon->addon_price === 0.0,
                 ])->values(),

@@ -97,7 +97,7 @@ class DashboardTest extends TestCase
             'therapist_name' => 'Dashboard Therapist',
             'availability_status' => 'available',
         ]);
-        foreach (['pending', 'confirmed', 'arrived', 'in_service', 'completed', 'cancelled'] as $status) {
+        foreach (['pending', 'confirmed', 'arrived', 'in_service', 'service_finished', 'completed', 'cancelled'] as $status) {
             Appointment::create([
                 'customer_id' => $customer->id,
                 'therapist_id' => $therapist->id,
@@ -145,7 +145,7 @@ class DashboardTest extends TestCase
         $response->assertOk();
         $this->assertSame(120.0, $response->viewData('todaySales'));
         $this->assertSame(1, $response->viewData('paidTransactionsToday'));
-        $this->assertSame(5, $response->viewData('todayAppointments'));
+        $this->assertSame(6, $response->viewData('todayAppointments'));
         $this->assertSame(1, $response->viewData('completedAppointments'));
         $this->assertSame(2, $response->viewData('pendingAppointments'));
         $this->assertSame([
@@ -153,6 +153,7 @@ class DashboardTest extends TestCase
             'confirmed' => 1,
             'arrived' => 1,
             'in_service' => 1,
+            'service_finished' => 1,
             'completed' => 1,
             'cancelled' => 1,
         ], $response->viewData('appointmentStatusCounts'));

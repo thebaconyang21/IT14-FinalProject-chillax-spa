@@ -24,7 +24,7 @@ class UpdateAddonRequest extends FormRequest
     {
         return [
             'addon_name' => ['required', 'string', 'max:100'],
-            'price' => ['required', 'numeric', 'min:0'],
+            'price' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
         ];
     }
 }

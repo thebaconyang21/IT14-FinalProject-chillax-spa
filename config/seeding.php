@@ -15,4 +15,11 @@ return [
             'password' => env('INITIAL_CASHIER_PASSWORD'),
         ],
     ],
+    'therapist_account' => [
+        'profile_name' => env('THERAPIST_PROFILE_NAME', 'Ella Mendoza'),
+        'name' => env('THERAPIST_USER_NAME', 'Ella Mendoza'),
+        'username' => env('THERAPIST_USER_USERNAME', 'therapist'),
+        'email' => env('THERAPIST_USER_EMAIL', 'therapist@example.test'),
+        'password' => env('THERAPIST_USER_PASSWORD'),
+    ],
 ];

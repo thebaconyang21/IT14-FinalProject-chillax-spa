@@ -40,14 +40,14 @@
         <div class="overflow-x-auto">
             <table class="w-full min-w-[1260px] text-left text-sm">
                 <thead class="bg-cream/75 text-xs text-ink/70"><tr>
-                    <th class="px-5 py-3.5 font-semibold">Receipt No.</th><th class="px-5 py-3.5 font-semibold">Date and time</th><th class="px-5 py-3.5 font-semibold">Customer</th><th class="px-5 py-3.5 font-semibold">Service(s)</th><th class="px-5 py-3.5 font-semibold">Therapist(s)</th><th class="px-5 py-3.5 font-semibold">Add-ons</th><th class="px-5 py-3.5 text-right font-semibold">Total</th><th class="px-5 py-3.5 font-semibold">Payment Method</th><th class="px-5 py-3.5 font-semibold">Status</th><th class="px-5 py-3.5 text-right font-semibold">Action</th>
+                    <th class="px-5 py-3.5 font-semibold">Receipt No.</th><th class="px-5 py-3.5 font-semibold">Date and time</th><th class="px-5 py-3.5 font-semibold">Customer</th><th class="px-5 py-3.5 font-semibold">Service(s)</th><th class="px-5 py-3.5 font-semibold">Therapist(s)</th><th class="px-5 py-3.5 font-semibold">Add-ons</th><th class="px-5 py-3.5 text-right font-semibold">Total</th><th class="px-5 py-3.5 font-semibold">Payment Method</th><th class="px-5 py-3.5 font-semibold">Status</th><th class="px-5 py-3.5 text-right font-semibold">Actions</th>
                 </tr></thead>
                 <tbody class="divide-y divide-maroon/5">
                     @forelse ($transactions as $transaction)
                         @php
-                            $transactionLines = $transaction->details->map(fn ($detail) => $detail->service->service_name);
+                            $transactionLines = $transaction->details->map(fn ($detail) => $detail->service_name_snapshot ?? $detail->service->service_name);
                             $therapistNames = $transaction->details->map(fn ($detail) => $detail->therapist->therapist_name);
-                            $addonNames = $transaction->details->flatMap(fn ($detail) => $detail->addons->map(fn ($detailAddon) => $detailAddon->addon->addon_name));
+                            $addonNames = $transaction->details->flatMap(fn ($detail) => $detail->addons->map(fn ($detailAddon) => $detailAddon->addon_name_snapshot ?? $detailAddon->addon->addon_name));
                         @endphp
                         <tr class="transition hover:bg-cream/45">
                             <td class="whitespace-nowrap px-5 py-4 font-semibold text-maroon">{{ $transaction->receipt_number }}</td>
@@ -59,7 +59,7 @@
                             <td class="whitespace-nowrap px-5 py-4 text-right font-semibold text-maroon">₱{{ number_format((float) $transaction->total_amount, 2) }}</td>
                             <td class="whitespace-nowrap px-5 py-4 text-ink/75">{{ $transaction->payment_method === 'ecash' ? 'E-cash' : 'Cash' }}</td>
                             <td class="px-5 py-4">@if ($transaction->payment_status === 'paid')<span class="inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">Paid</span>@else<span class="inline-flex rounded-full bg-orange-100 px-2.5 py-1 text-xs font-semibold text-orange-700">Unpaid</span>@endif</td>
-                            <td class="px-5 py-4 text-right"><button type="button" data-view-receipt data-url="{{ route('transactions.show', $transaction) }}" class="whitespace-nowrap rounded-lg border border-maroon/15 px-3 py-2 text-xs font-semibold text-maroon transition hover:border-gold hover:bg-gold/10 focus:outline-none focus:ring-2 focus:ring-gold">View Receipt</button></td>
+                            <td class="px-5 py-4"><div class="flex items-center justify-end gap-2 whitespace-nowrap"><x-action-button icon="receipt" variant="neutral" data-view-receipt data-url="{{ route('transactions.show', $transaction) }}">View Receipt</x-action-button></div></td>
                         </tr>
                     @empty
                         <tr><td colspan="10" class="px-5 py-10 text-center text-sm text-ink/60">No transactions found.</td></tr>
@@ -160,6 +160,14 @@
         document.getElementById('close-receipt-modal').addEventListener('click', () => setReceiptModalOpen(false));
         document.getElementById('print-receipt').addEventListener('click', () => window.print());
         receiptModal.addEventListener('click', event => { if (event.target === receiptModal) setReceiptModalOpen(false); });
-        document.addEventListener('keydown', event => { if (event.key === 'Escape') setReceiptModalOpen(false); });
+        const handleReceiptModalKeydown = (event) => {
+            if (event.key === 'Escape') {
+                setReceiptModalOpen(false);
+            }
+        };
+        document.addEventListener('keydown', handleReceiptModalKeydown);
+        document.addEventListener('app:page-unloading', () => {
+            document.removeEventListener('keydown', handleReceiptModalKeydown);
+        }, {once: true});
     </script>
 @endsection

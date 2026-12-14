@@ -31,6 +31,26 @@ class AuthenticationTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_therapist_login_redirects_to_the_therapist_portal(): void
+    {
+        $therapist = Therapist::create(['therapist_name' => 'Portal Therapist']);
+        $user = User::factory()->create([
+            'username' => 'portal.therapist',
+            'password' => Hash::make('therapist123'),
+            'role' => 'therapist',
+        ]);
+        $therapist->user()->associate($user);
+        $therapist->save();
+
+        $response = $this->post('/login', [
+            'username' => 'portal.therapist',
+            'password' => 'therapist123',
+        ]);
+
+        $response->assertRedirect(route('therapist.portal'));
+        $this->assertAuthenticatedAs($user);
+    }
+
     public function test_invalid_login_returns_error_and_preserves_username(): void
     {
         $response = $this->from('/login')->post('/login', [
@@ -99,19 +119,36 @@ class AuthenticationTest extends TestCase
         $service = Service::create(['service_name' => 'Admin Service', 'duration' => 60, 'regular_price' => 350]);
         $addon = Addon::create(['addon_name' => 'Admin Add-on', 'price' => 100]);
         $therapist = Therapist::create(['therapist_name' => 'Admin Therapist']);
+        $user = User::factory()->create(['role' => 'cashier']);
 
         $this->actingAs($cashier)->get('/users')->assertForbidden();
         $this->get('/services')->assertForbidden();
         $this->get('/therapists')->assertForbidden();
         $this->get('/reports/export')->assertForbidden();
+        $this->post(route('services.store'))->assertForbidden();
+        $this->put(route('services.update', $service))->assertForbidden();
         $this->post('/addons')->assertForbidden();
+        $this->post(route('therapists.store'))->assertForbidden();
+        $this->put(route('therapists.update', $therapist))->assertForbidden();
+        $this->post(route('users.store'))->assertForbidden();
+        $this->put(route('users.update', $user))->assertForbidden();
         $this->post('/therapist-schedules')->assertForbidden();
         $this->patch(route('services.toggle', $service))->assertForbidden();
         $this->patch(route('addons.toggle', $addon))->assertForbidden();
         $this->patch(route('therapists.toggle', $therapist))->assertForbidden();
+        $this->delete(route('users.destroy', $user))->assertForbidden();
         $this->delete(route('services.destroy', $service))->assertForbidden();
         $this->delete(route('addons.destroy', $addon))->assertForbidden();
         $this->delete(route('therapists.destroy', $therapist))->assertForbidden();
+        $this->post('/reports/export')->assertMethodNotAllowed();
+        $this->put('/reports/export')->assertMethodNotAllowed();
+        $this->delete('/reports/export')->assertMethodNotAllowed();
+        $this->delete('/transactions/1')->assertMethodNotAllowed();
+        $this->post('/transactions/1/void')->assertNotFound();
+
+        $this->assertDatabaseCount('services', 1);
+        $this->assertDatabaseCount('therapists', 1);
+        $this->assertDatabaseCount('users', 2);
     }
 
     public function test_user_can_logout(): void
