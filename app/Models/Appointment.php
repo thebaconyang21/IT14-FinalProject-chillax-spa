@@ -19,7 +19,16 @@ class Appointment extends Model
         'appointment_type',
         'reserved_price',
         'appointment_status',
+        'actual_ended_at',
+        'early_end_reason',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'actual_ended_at' => 'datetime',
+        ];
+    }
 
     public function customer(): BelongsTo
     {
@@ -48,6 +57,8 @@ class Appointment extends Model
 
     public function addons(): BelongsToMany
     {
-        return $this->belongsToMany(Addon::class, 'appointment_addons')->withTrashed();
+        return $this->belongsToMany(Addon::class, 'appointment_addons')
+            ->withPivot(['addon_price', 'is_included'])
+            ->withTrashed();
     }
 }

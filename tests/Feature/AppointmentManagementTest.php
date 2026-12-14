@@ -79,6 +79,66 @@ class AppointmentManagementTest extends TestCase
             ->assertSee('No appointments found.');
     }
 
+    public function test_booking_and_availability_dates_cannot_be_before_manila_today(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-14 16:30:00', 'UTC'));
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Date Boundary Customer']);
+        $service = $this->createService();
+        $therapist = $this->createTherapist();
+        $this->createSchedule($therapist, '2026-12-15');
+
+        $this->actingAs($cashier)->get(route('appointments'))
+            ->assertOk()
+            ->assertSee('min="2026-12-15"', false)
+            ->assertSee('value="2026-12-15"', false);
+
+        $this->actingAs($cashier)->getJson(route('appointments.therapist-availability', [
+            'service_id' => $service->id,
+            'appointment_date' => '2026-12-14',
+            'appointment_time' => '11:00',
+        ]))->assertUnprocessable()
+            ->assertJsonValidationErrors('appointment_date');
+
+        $this->actingAs($cashier)->from(route('appointments'))->post(route('appointments.store'), [
+            'customer_id' => $customer->id,
+            'service_id' => $service->id,
+            'therapist_id' => $therapist->id,
+            'appointment_date' => '2026-12-14',
+            'appointment_time' => '11:00',
+        ])->assertRedirect(route('appointments'))
+            ->assertSessionHasErrors('appointment_date');
+
+        $this->actingAs($cashier)->from(route('appointments'))->post(route('appointments.store'), [
+            'customer_id' => $customer->id,
+            'service_id' => $service->id,
+            'therapist_id' => $therapist->id,
+            'appointment_date' => '2026-12-15',
+            'appointment_time' => '11:00',
+        ])->assertRedirect(route('appointments', ['date' => '2026-12-15']))
+            ->assertSessionHas('success', 'Appointment created successfully.');
+
+        $this->assertDatabaseHas('appointments', [
+            'customer_id' => $customer->id,
+            'appointment_date' => '2026-12-15',
+        ]);
+
+        $appointment = Appointment::query()->where('customer_id', $customer->id)->firstOrFail();
+        $this->actingAs($cashier)->from(route('appointments'))->put(route('appointments.update', $appointment), [
+            'customer_id' => $customer->id,
+            'service_id' => $service->id,
+            'therapist_id' => $therapist->id,
+            'appointment_date' => '2026-12-14',
+            'appointment_time' => '11:00',
+        ])->assertRedirect(route('appointments'))
+            ->assertSessionHasErrors('appointment_date');
+
+        $this->assertDatabaseHas('appointments', [
+            'id' => $appointment->id,
+            'appointment_date' => '2026-12-15',
+        ]);
+    }
+
     public function test_appointment_details_report_customer_history_and_calculated_end_time(): void
     {
         $cashier = User::factory()->create(['role' => 'cashier']);
@@ -207,6 +267,75 @@ class AppointmentManagementTest extends TestCase
             'reserved_price' => 350,
             'appointment_status' => 'pending',
         ]);
+    }
+
+    public function test_updating_appointment_addons_replaces_the_pivot_selection_including_empty_selection(): void
+    {
+        $this->travelTo('2026-11-27 09:00:00');
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Appointment Add-ons Customer']);
+        $service = $this->createService();
+        $therapist = $this->createTherapist();
+        $firstAddon = Addon::create(['addon_name' => 'First Add-on', 'price' => 50]);
+        $secondAddon = Addon::create(['addon_name' => 'Second Add-on', 'price' => 75]);
+        $this->createSchedule($therapist, '2026-11-28');
+
+        $this->actingAs($cashier)->post(route('appointments.store'), [
+            'customer_id' => $customer->id,
+            'service_id' => $service->id,
+            'therapist_id' => $therapist->id,
+            'appointment_date' => '2026-11-28',
+            'appointment_time' => '11:00',
+            'addon_ids' => [$firstAddon->id, $secondAddon->id],
+        ])->assertRedirect(route('appointments', ['date' => '2026-11-28']))
+            ->assertSessionHas('success', 'Appointment created successfully.');
+
+        $appointment = Appointment::query()->where('customer_id', $customer->id)->firstOrFail();
+        $this->assertDatabaseCount('appointment_addons', 2);
+        $this->assertDatabaseHas('appointment_addons', [
+            'appointment_id' => $appointment->id,
+            'addon_id' => $firstAddon->id,
+            'addon_price' => 50,
+            'is_included' => false,
+        ]);
+        $this->assertDatabaseHas('appointment_addons', [
+            'appointment_id' => $appointment->id,
+            'addon_id' => $secondAddon->id,
+            'addon_price' => 75,
+            'is_included' => false,
+        ]);
+
+        $this->actingAs($cashier)->put(route('appointments.update', $appointment), [
+            'customer_id' => $customer->id,
+            'service_id' => $service->id,
+            'therapist_id' => $therapist->id,
+            'appointment_date' => '2026-11-28',
+            'appointment_time' => '11:00',
+            'addon_ids' => [$secondAddon->id],
+        ])->assertRedirect(route('appointments', ['date' => '2026-11-28']))
+            ->assertSessionHas('success', 'Appointment updated successfully.');
+
+        $this->assertDatabaseHas('appointment_addons', [
+            'appointment_id' => $appointment->id,
+            'addon_id' => $secondAddon->id,
+            'addon_price' => 75,
+        ]);
+        $this->assertDatabaseMissing('appointment_addons', [
+            'appointment_id' => $appointment->id,
+            'addon_id' => $firstAddon->id,
+        ]);
+        $this->assertDatabaseCount('appointment_addons', 1);
+
+        $this->actingAs($cashier)->put(route('appointments.update', $appointment), [
+            'customer_id' => $customer->id,
+            'service_id' => $service->id,
+            'therapist_id' => $therapist->id,
+            'appointment_date' => '2026-11-28',
+            'appointment_time' => '11:00',
+        ])->assertRedirect(route('appointments', ['date' => '2026-11-28']))
+            ->assertSessionHas('success', 'Appointment updated successfully.');
+
+        $this->assertDatabaseCount('appointment_addons', 0);
     }
 
     public function test_booking_keeps_the_happy_hour_price_locked_after_service_prices_change(): void
@@ -427,6 +556,17 @@ class AppointmentManagementTest extends TestCase
                 ->assertSessionHas('success', 'Appointment created successfully.');
         }
 
+        $this->actingAs($cashier)->from(route('appointments'))->post(route('appointments.store'), [
+            'customer_id' => $customer->id,
+            'service_id' => $service->id,
+            'therapist_id' => $therapist->id,
+            'appointment_date' => '2026-11-27',
+            'appointment_time' => '10:01',
+        ])->assertRedirect(route('appointments'))
+            ->assertSessionHasErrors([
+                'therapist_id' => 'This therapist is not available at the selected date and time.',
+            ]);
+
         $this->assertDatabaseCount('appointments', 2);
         $this->assertDatabaseHas('appointments', [
             'therapist_id' => $therapist->id,
@@ -529,14 +669,15 @@ class AppointmentManagementTest extends TestCase
         $this->assertSame('in_service', $therapist->availability_status);
 
         $this->patch($statusRoute, ['status' => 'completed'])
-            ->assertRedirect(route('appointments', ['date' => '2026-11-27']));
+            ->assertRedirect(route('appointments'))
+            ->assertSessionHas('error', 'Invalid status change.');
 
         $appointment->refresh();
         $therapist->refresh();
-        $this->assertSame('completed', $appointment->appointment_status);
-        $this->assertSame('available', $therapist->availability_status);
+        $this->assertSame('in_service', $appointment->appointment_status);
+        $this->assertSame('in_service', $therapist->availability_status);
 
-        $this->from(route('appointments'))->patch($statusRoute, ['status' => 'cancelled'])
+        $this->from(route('appointments'))->patch($statusRoute, ['status' => 'service_finished'])
             ->assertRedirect(route('appointments'))
             ->assertSessionHas('error', 'Invalid status change.');
         $this->from(route('appointments'))->patch($statusRoute, ['status' => 'unexpected'])
@@ -714,6 +855,29 @@ class AppointmentManagementTest extends TestCase
         $this->assertDatabaseCount('appointment_addons', 1);
     }
 
+    public function test_appointment_form_restores_the_therapist_selected_before_validation_failed(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $service = $this->createService();
+        $therapist = $this->createTherapist();
+        $this->createSchedule($therapist, '2026-11-28');
+
+        $response = $this->actingAs($cashier)
+            ->withSession(['_old_input' => [
+                'service_id' => $service->id,
+                'therapist_id' => $therapist->id,
+                'appointment_type' => 'advance',
+                'appointment_date' => '2026-11-28',
+                'appointment_time' => '11:00',
+            ]])
+            ->get(route('appointments', ['tab' => 'appointment']));
+
+        $response->assertOk()
+            ->assertSee('const previousTherapistId="'.$therapist->id.'"', false)
+            ->assertSee('updateAvailability(true)', false)
+            ->assertSee('el.value=previousTherapistId', false);
+    }
+
     public function test_walk_in_uses_manila_now_saves_addons_and_starts_the_appointment(): void
     {
         $this->travelTo(Carbon::parse('2026-11-27 12:15:30', 'Asia/Manila'));
@@ -759,6 +923,7 @@ class AppointmentManagementTest extends TestCase
         $customer = Customer::create(['customer_name' => 'Walk-in Customer']);
         $service = Service::create([
             'service_name' => 'Combo (Swedish Massage + 1 Add-on)',
+            'is_combo' => true,
             'duration' => 60,
             'happy_hour_price' => 500,
             'regular_price' => 600,

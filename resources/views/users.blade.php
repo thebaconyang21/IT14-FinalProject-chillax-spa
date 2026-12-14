@@ -87,18 +87,16 @@
                                 @endif
                             </td>
                             <td class="px-5 py-4">
-                                <div class="flex justify-end gap-2">
-                                    <button type="button" data-user-action="edit" data-confirm-edit data-record-name="{{ $user->name }}" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-ink transition hover:border-gold hover:bg-gold/10">Edit</button>
+                                <div class="flex items-center justify-end gap-2 whitespace-nowrap">
+                                    <x-action-button icon="edit" variant="gold" data-user-action="edit" data-confirm-edit data-record-name="{{ $user->name }}">Edit User</x-action-button>
                                     @if (! $isCurrentUser)
                                         <form method="POST" action="{{ route('users.toggle', $user) }}">
                                             @csrf
                                             @method('PATCH')
-                                            <button type="submit" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-maroon transition hover:border-gold hover:bg-gold/10">
-                                                {{ $user->is_active ? 'Deactivate' : 'Activate' }}
-                                            </button>
+                                            <x-action-button type="submit" icon="{{ $user->is_active ? 'toggle-off' : 'toggle-on' }}" variant="{{ $user->is_active ? 'amber' : 'emerald' }}">{{ $user->is_active ? 'Deactivate User' : 'Activate User' }}</x-action-button>
                                         </form>
                                         @if ($user->is_active)
-                                            <button type="button" data-user-action="delete" data-delete-url="{{ route('users.destroy', $user) }}" data-delete-name="{{ $user->name }}" class="rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-700 transition hover:bg-red-50">Deactivate</button>
+                                            <x-action-button icon="archive" variant="danger" data-user-action="delete" data-delete-url="{{ route('users.destroy', $user) }}" data-delete-name="{{ $user->name }}">Confirm Deactivation</x-action-button>
                                         @endif
                                     @endif
                                 </div>
@@ -352,12 +350,16 @@
             }
         });
 
-        document.addEventListener('keydown', (event) => {
+        const handleUserKeydown = (event) => {
             if (event.key === 'Escape') {
                 setModal(userModal, false);
                 setModal(deleteModal, false);
             }
-        });
+        };
+        document.addEventListener('keydown', handleUserKeydown);
+        document.addEventListener('app:page-unloading', () => {
+            document.removeEventListener('keydown', handleUserKeydown);
+        }, {once: true});
 
         @if ($errors->any())
             const failedUserId = @js(old('user_id'));

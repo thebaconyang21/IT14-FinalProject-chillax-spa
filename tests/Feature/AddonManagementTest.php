@@ -11,6 +11,7 @@ use App\Models\Transaction;
 use App\Models\TransactionDetail;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AddonManagementTest extends TestCase
@@ -69,6 +70,40 @@ class AddonManagementTest extends TestCase
             ->assertSessionHasErrors(['addon_name', 'price']);
 
         $this->assertDatabaseCount('addons', 0);
+    }
+
+    #[DataProvider('unrepresentableAddonPrices')]
+    public function test_addon_writes_reject_prices_the_database_cannot_represent(string $operation, string $price): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $addon = Addon::create(['addon_name' => 'Existing Add-on', 'price' => 150]);
+        $payload = ['addon_name' => 'Submitted Add-on', 'price' => $price];
+
+        if ($operation === 'store') {
+            $response = $this->actingAs($admin)->from(route('services'))->post(route('addons.store'), $payload);
+        } else {
+            $response = $this->actingAs($admin)->from(route('services'))->put(route('addons.update', $addon), $payload);
+        }
+
+        $response->assertRedirect(route('services'))
+            ->assertSessionHasErrors('price');
+
+        $this->assertDatabaseHas('addons', [
+            'id' => $addon->id,
+            'addon_name' => 'Existing Add-on',
+            'price' => 150,
+        ]);
+        $this->assertDatabaseMissing('addons', ['addon_name' => 'Submitted Add-on']);
+    }
+
+    public static function unrepresentableAddonPrices(): array
+    {
+        return [
+            'store rejects fractional cents' => ['store', '150.001'],
+            'store rejects values beyond decimal precision' => ['store', '100000000'],
+            'update rejects fractional cents' => ['update', '150.001'],
+            'update rejects values beyond decimal precision' => ['update', '100000000'],
+        ];
     }
 
     public function test_addon_with_transaction_history_can_be_deactivated_without_deleting_history(): void

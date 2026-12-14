@@ -16,6 +16,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -36,7 +37,7 @@ class PosController extends Controller
             if (in_array($appointment->appointment_status, ['pending', 'confirmed'], true)) {
                 return redirect()->route('appointments')->with('error', 'Mark the appointment as Arrived first.');
             }
-            if (! in_array($appointment->appointment_status, ['arrived', 'in_service'], true)) {
+            if (! in_array($appointment->appointment_status, ['arrived', 'in_service', 'service_finished'], true)) {
                 $message = $appointment->appointment_status === 'cancelled' ? 'This appointment was cancelled.' : 'Mark the appointment as Arrived first.';
 
                 return redirect()->route('appointments')->with('error', $message);
@@ -57,7 +58,7 @@ class PosController extends Controller
         $happyStart = (string) config('spa.happy_hour.start');
         $happyEnd = (string) config('spa.happy_hour.end');
         $readyAppointments = Appointment::query()
-            ->whereIn('appointment_status', ['arrived', 'in_service'])
+            ->whereIn('appointment_status', ['arrived', 'in_service', 'service_finished'])
             ->whereDoesntHave('transaction')
             ->with(['customer', 'service', 'therapist', 'addons:id'])
             ->orderBy('appointment_date')
@@ -92,6 +93,13 @@ class PosController extends Controller
             'appointment_time' => substr($readyAppointment->appointment_time, 0, 5),
             'reserved_price' => (float) $readyAppointment->reserved_price,
             'addon_ids' => $readyAppointment->addons->modelKeys(),
+            'addon_prices' => $readyAppointment->addons
+                ->filter(fn (Addon $addon): bool => $addon->pivot->addon_price !== null)
+                ->mapWithKeys(fn (Addon $addon): array => [$addon->id => (float) $addon->pivot->addon_price])
+                ->all(),
+            'included_addon_ids' => $readyAppointment->addons
+                ->filter(fn (Addon $addon): bool => (bool) $addon->pivot->is_included)
+                ->modelKeys(),
         ])->values();
 
         return view('pos', [
@@ -130,11 +138,42 @@ class PosController extends Controller
 
     public function store(Request $request, PosCalculator $calculator): RedirectResponse
     {
+        $newCustomerName = $request->input('new_customer_name');
+        $newCustomerContact = $request->input('new_customer_contact');
+
+        if (is_string($newCustomerName)) {
+            $request->merge(['new_customer_name' => trim($newCustomerName)]);
+        }
+
+        if (is_string($newCustomerContact)) {
+            $request->merge([
+                'new_customer_contact' => preg_replace('/[\s()-]/', '', $newCustomerContact),
+            ]);
+        }
+
         $validated = $request->validate([
             'appointment_id' => ['nullable', 'integer', 'exists:appointments,id'],
-            'customer_id' => ['required_without:new_customer_name', 'nullable', 'integer', 'exists:customers,id'],
-            'new_customer_name' => ['required_without:customer_id', 'nullable', 'string', 'max:100'],
-            'new_customer_contact' => ['nullable', 'string', 'max:30'],
+            'customer_id' => [
+                'required_without:new_customer_name',
+                'nullable',
+                'integer',
+                'exists:customers,id',
+                'prohibits:new_customer_name,new_customer_contact',
+            ],
+            'new_customer_name' => [
+                'required_without:customer_id',
+                'nullable',
+                'string',
+                'max:100',
+                'prohibits:customer_id',
+            ],
+            'new_customer_contact' => [
+                'nullable',
+                'string',
+                'max:30',
+                Rule::regex('/^(09|\+639)\d{9}$/'),
+                Rule::unique('customers', 'contact_number')->withoutTrashed(),
+            ],
             'payment_method' => ['required', 'in:cash,ecash'],
             'amount_paid' => ['required', 'numeric', 'decimal:0,2', 'min:0'],
             'lines' => ['required', 'array', 'min:1'],
@@ -142,6 +181,10 @@ class PosController extends Controller
             'lines.*.therapist_id' => ['required', 'integer', 'exists:therapists,id'],
             'lines.*.addons' => ['nullable', 'array'],
             'lines.*.addons.*' => ['integer', 'exists:addons,id'],
+        ], [
+            'new_customer_contact.regex' => 'Enter a valid PH mobile number, e.g. 09171234567.',
+            'customer_id.prohibits' => 'Choose an existing customer or enter a new customer, not both.',
+            'new_customer_name.prohibits' => 'Choose an existing customer or enter a new customer, not both.',
         ]);
 
         try {
@@ -152,15 +195,16 @@ class PosController extends Controller
                     if ($appointment->transaction()->exists()) {
                         throw ValidationException::withMessages(['appointment_id' => 'This appointment is already paid.']);
                     }
-                    if (! in_array($appointment->appointment_status, ['arrived', 'in_service'], true)) {
+                    if (! in_array($appointment->appointment_status, ['arrived', 'in_service', 'service_finished'], true)) {
                         throw ValidationException::withMessages(['appointment_id' => 'Mark the appointment as Arrived first.']);
                     }
                     if (count($validated['lines']) !== 1) {
                         throw ValidationException::withMessages(['lines' => 'An appointment payment must contain its reserved service only.']);
                     }
+                    $appointment->load('addons');
                 }
 
-                $customer = ! empty($validated['new_customer_name'])
+                $customer = isset($validated['new_customer_name'])
                     ? Customer::create(['customer_name' => $validated['new_customer_name'], 'contact_number' => $validated['new_customer_contact'] ?? null])
                     : Customer::query()->findOrFail($validated['customer_id']);
                 if ($appointment && (int) $customer->id !== (int) $appointment->customer_id) {
@@ -170,6 +214,19 @@ class PosController extends Controller
                 $now = Carbon::now('Asia/Manila');
                 $lineData = [];
                 $total = 0.0;
+                $appointmentAddonIds = $appointment?->addons->modelKeys() ?? [];
+                $appointmentAddonPrices = [];
+                $appointmentIncludedAddonIds = [];
+                foreach ($appointment?->addons ?? [] as $appointmentAddon) {
+                    if ($appointmentAddon->pivot->addon_price !== null) {
+                        $appointmentAddonPrices[$appointmentAddon->id] = (float) $appointmentAddon->pivot->addon_price;
+                    }
+
+                    if ($appointmentAddon->pivot->is_included) {
+                        $appointmentIncludedAddonIds[] = (int) $appointmentAddon->id;
+                    }
+                }
+
                 foreach (array_values($validated['lines']) as $line) {
                     $service = $appointment
                         ? Service::query()->findOrFail($appointment->service_id)
@@ -194,7 +251,8 @@ class PosController extends Controller
                             ->get()
                             ->contains(function (Appointment $existing) use ($now, $end): bool {
                                 $existingStart = Carbon::parse($existing->appointment_date.' '.$existing->appointment_time, 'Asia/Manila');
-                                $existingEnd = $existingStart->copy()->addMinutes((int) $existing->service->duration);
+                                $existingEnd = $existing->actual_ended_at
+                                    ?? $existingStart->copy()->addMinutes((int) $existing->service->duration);
 
                                 return $existingStart->lt($end) && $existingEnd->gt($now);
                             });
@@ -209,6 +267,9 @@ class PosController extends Controller
                         $now->toDateString(),
                         $now->format('H:i'),
                         $appointment ? (float) $appointment->reserved_price : null,
+                        $appointmentAddonPrices,
+                        $appointmentAddonIds,
+                        $appointmentIncludedAddonIds,
                     );
                     $lineData[] = ['service' => $service, 'therapist' => $therapist, ...$calculated];
                     $total += $calculated['subtotal'];
@@ -239,13 +300,18 @@ class PosController extends Controller
                 foreach ($lineData as $line) {
                     $detail = $transaction->details()->create([
                         'service_id' => $line['service']->id,
+                        'service_name_snapshot' => $line['service']->service_name,
                         'therapist_id' => $line['therapist']->id,
                         'service_price' => $line['service_price'],
                         'quantity' => 1,
                         'subtotal' => $line['subtotal'],
                     ]);
                     foreach ($line['addons'] as $addonLine) {
-                        $detail->addons()->create(['addon_id' => $addonLine['addon']->id, 'addon_price' => $addonLine['price']]);
+                        $detail->addons()->create([
+                            'addon_id' => $addonLine['addon']->id,
+                            'addon_name_snapshot' => $addonLine['addon']->addon_name,
+                            'addon_price' => $addonLine['price'],
+                        ]);
                     }
                     Commission::create([
                         'therapist_id' => $line['therapist']->id,

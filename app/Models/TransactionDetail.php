@@ -12,6 +12,7 @@ class TransactionDetail extends Model
     protected $fillable = [
         'transaction_id',
         'service_id',
+        'service_name_snapshot',
         'therapist_id',
         'service_price',
         'quantity',

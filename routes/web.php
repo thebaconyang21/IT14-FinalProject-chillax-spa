@@ -38,6 +38,7 @@ Route::middleware(['auth', 'role:admin,cashier'])->group(function (): void {
     Route::get('/appointments/{appointment}', [AppointmentController::class, 'show'])->name('appointments.show');
     Route::put('/appointments/{appointment}', [AppointmentController::class, 'update'])->name('appointments.update');
     Route::patch('/appointments/{appointment}/status', [AppointmentController::class, 'updateStatus'])->name('appointments.status');
+    Route::patch('/appointments/{appointment}/end-early', [AppointmentController::class, 'endEarly'])->name('appointments.end-early');
     Route::get('/customers', [CustomerController::class, 'index'])->name('customers');
     Route::post('/customers', [CustomerController::class, 'store'])->name('customers.store');
     Route::get('/customers/search', [CustomerController::class, 'search'])->name('customers.search');

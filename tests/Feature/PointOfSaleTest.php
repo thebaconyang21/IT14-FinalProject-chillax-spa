@@ -39,7 +39,7 @@ class PointOfSaleTest extends TestCase
             ->assertSee('E-cash')
             ->assertSee('+ Add another service')
             ->assertSee('Process Payment')
-            ->assertSee('Print Receipt');
+            ->assertSee('Printable receipt opens after payment.');
     }
 
     public function test_combo_checkout_requires_an_addon_before_pricing(): void
@@ -48,7 +48,8 @@ class PointOfSaleTest extends TestCase
         $cashier = User::factory()->create(['role' => 'cashier']);
         $customer = Customer::create(['customer_name' => 'Combo Customer']);
         $combo = Service::create([
-            'service_name' => 'Combo (Swedish Massage + 1 Add-on)',
+            'service_name' => 'Weekend Package',
+            'is_combo' => true,
             'duration' => 60,
             'happy_hour_price' => 400,
         ]);
@@ -71,6 +72,196 @@ class PointOfSaleTest extends TestCase
             ]);
 
         $this->assertDatabaseCount('transactions', 0);
+    }
+
+    public function test_pos_rejects_existing_and_new_customer_inputs_together(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-30 12:00:00', 'Asia/Manila'));
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Existing Customer']);
+        $service = Service::create([
+            'service_name' => 'Massage',
+            'duration' => 60,
+            'happy_hour_price' => 500,
+            'regular_price' => 500,
+        ]);
+        $therapist = Therapist::create(['therapist_name' => 'Checkout Therapist']);
+
+        $this->actingAs($cashier)->from(route('pos'))->post(route('pos.store'), [
+            'customer_id' => $customer->id,
+            'new_customer_name' => 'Replacement Customer',
+            'payment_method' => 'cash',
+            'amount_paid' => 500,
+            'lines' => [[
+                'service_id' => $service->id,
+                'therapist_id' => $therapist->id,
+            ]],
+        ])->assertRedirect(route('pos'))
+            ->assertSessionHasErrors([
+                'customer_id' => 'Choose an existing customer or enter a new customer, not both.',
+            ]);
+
+        $this->assertDatabaseCount('customers', 1);
+        $this->assertDatabaseHas('customers', ['id' => $customer->id, 'customer_name' => 'Existing Customer']);
+        $this->assertDatabaseCount('transactions', 0);
+    }
+
+    public function test_pos_normalizes_and_uses_a_new_customer_name_and_contact(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-30 12:00:00', 'Asia/Manila'));
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $service = Service::create([
+            'service_name' => 'Massage',
+            'duration' => 60,
+            'happy_hour_price' => 500,
+            'regular_price' => 500,
+        ]);
+        $therapist = Therapist::create(['therapist_name' => 'Checkout Therapist']);
+
+        $response = $this->actingAs($cashier)->post(route('pos.store'), [
+            'new_customer_name' => '  0  ',
+            'new_customer_contact' => '(0917) 123-4567',
+            'payment_method' => 'cash',
+            'amount_paid' => 500,
+            'lines' => [[
+                'service_id' => $service->id,
+                'therapist_id' => $therapist->id,
+            ]],
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $customer = Customer::query()->firstOrFail();
+        $transaction = Transaction::query()->firstOrFail();
+        $response->assertRedirect(route('pos.receipt', $transaction));
+        $this->assertDatabaseHas('customers', [
+            'id' => $customer->id,
+            'customer_name' => '0',
+            'contact_number' => '09171234567',
+        ]);
+        $this->assertSame($customer->id, $transaction->customer_id);
+    }
+
+    public function test_pos_rejects_an_invalid_contact_for_a_new_customer(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-30 12:00:00', 'Asia/Manila'));
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $service = Service::create([
+            'service_name' => 'Massage',
+            'duration' => 60,
+            'happy_hour_price' => 500,
+            'regular_price' => 500,
+        ]);
+        $therapist = Therapist::create(['therapist_name' => 'Checkout Therapist']);
+
+        $this->actingAs($cashier)->from(route('pos'))->post(route('pos.store'), [
+            'new_customer_name' => 'Invalid Contact Customer',
+            'new_customer_contact' => '12345',
+            'payment_method' => 'cash',
+            'amount_paid' => 500,
+            'lines' => [[
+                'service_id' => $service->id,
+                'therapist_id' => $therapist->id,
+            ]],
+        ])->assertRedirect(route('pos'))
+            ->assertSessionHasErrors([
+                'new_customer_contact' => 'Enter a valid PH mobile number, e.g. 09171234567.',
+            ]);
+
+        $this->assertDatabaseCount('customers', 0);
+        $this->assertDatabaseCount('transactions', 0);
+    }
+
+    public function test_pos_rejects_a_duplicate_contact_for_a_new_customer(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-30 12:00:00', 'Asia/Manila'));
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        Customer::create([
+            'customer_name' => 'Existing Customer',
+            'contact_number' => '09171234567',
+        ]);
+        $service = Service::create([
+            'service_name' => 'Massage',
+            'duration' => 60,
+            'regular_price' => 500,
+        ]);
+        $therapist = Therapist::create(['therapist_name' => 'Checkout Therapist']);
+
+        $this->actingAs($cashier)->from(route('pos'))->post(route('pos.store'), [
+            'new_customer_name' => 'Duplicate Customer',
+            'new_customer_contact' => '0917-123-4567',
+            'payment_method' => 'cash',
+            'amount_paid' => 500,
+            'lines' => [[
+                'service_id' => $service->id,
+                'therapist_id' => $therapist->id,
+            ]],
+        ])->assertRedirect(route('pos'))
+            ->assertSessionHasErrors('new_customer_contact');
+
+        $this->assertDatabaseCount('customers', 1);
+        $this->assertDatabaseCount('transactions', 0);
+    }
+
+    public function test_combo_checkout_prices_and_persists_only_the_selected_addons(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-30 12:00:00', 'Asia/Manila'));
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Combo Customer']);
+        $combo = Service::create([
+            'service_name' => 'Combo (Swedish Massage + 1 Add-on)',
+            'is_combo' => true,
+            'duration' => 60,
+            'happy_hour_price' => 400,
+        ]);
+        $includedAddon = Addon::create(['addon_name' => 'Included Add-on', 'price' => 125]);
+        $paidAddon = Addon::create(['addon_name' => 'Selected Extra', 'price' => 75]);
+        $unselectedAddon = Addon::create(['addon_name' => 'Unselected Add-on', 'price' => 50]);
+        $therapist = Therapist::create(['therapist_name' => 'Combo Therapist']);
+
+        $response = $this->actingAs($cashier)->post(route('pos.store'), [
+            'customer_id' => $customer->id,
+            'payment_method' => 'ecash',
+            'amount_paid' => 475,
+            'lines' => [[
+                'service_id' => $combo->id,
+                'therapist_id' => $therapist->id,
+                'addons' => [$includedAddon->id, $paidAddon->id],
+            ]],
+        ]);
+
+        $transaction = Transaction::query()->firstOrFail();
+        $detail = $transaction->details()->firstOrFail();
+        $response->assertRedirect(route('pos.receipt', $transaction));
+
+        $this->assertDatabaseHas('transactions', [
+            'id' => $transaction->id,
+            'total_amount' => 475,
+        ]);
+        $this->assertDatabaseHas('transaction_details', [
+            'id' => $detail->id,
+            'service_price' => 400,
+            'subtotal' => 475,
+        ]);
+        $this->assertDatabaseCount('detail_addons', 2);
+        $this->assertDatabaseHas('detail_addons', [
+            'transaction_detail_id' => $detail->id,
+            'addon_id' => $includedAddon->id,
+            'addon_price' => 0,
+        ]);
+        $this->assertDatabaseHas('detail_addons', [
+            'transaction_detail_id' => $detail->id,
+            'addon_id' => $paidAddon->id,
+            'addon_price' => 75,
+        ]);
+        $this->assertDatabaseMissing('detail_addons', [
+            'transaction_detail_id' => $detail->id,
+            'addon_id' => $unselectedAddon->id,
+        ]);
+        $this->assertDatabaseHas('commissions', [
+            'transaction_detail_id' => $detail->id,
+            'therapist_id' => $therapist->id,
+            'commission_amount' => 285,
+        ]);
     }
 
     public function test_pos_exposes_ready_appointment_details_for_customer_selection(): void
@@ -109,6 +300,8 @@ class PointOfSaleTest extends TestCase
             'appointment_time' => '12:00',
             'reserved_price' => 450.0,
             'addon_ids' => [$addon->id],
+            'addon_prices' => [],
+            'included_addon_ids' => [],
         ], $response->viewData('posAppointments')->first());
     }
 
@@ -196,6 +389,170 @@ class PointOfSaleTest extends TestCase
             ->get(route('pos'))
             ->assertOk()
             ->assertDontSee('data-pos-appointment="'.$appointment->id.'"', false);
+    }
+
+    public function test_repeated_appointment_checkout_does_not_duplicate_transactions_or_commissions(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Repeat Checkout Customer']);
+        $service = Service::create([
+            'service_name' => 'Massage',
+            'duration' => 60,
+            'happy_hour_price' => 500,
+            'regular_price' => 500,
+        ]);
+        $therapist = Therapist::create(['therapist_name' => 'Repeat Checkout Therapist']);
+        $appointment = Appointment::create([
+            'customer_id' => $customer->id,
+            'therapist_id' => $therapist->id,
+            'service_id' => $service->id,
+            'user_id' => $cashier->id,
+            'appointment_date' => '2026-11-30',
+            'appointment_time' => '10:00:00',
+            'reserved_price' => 500,
+            'appointment_status' => 'arrived',
+        ]);
+        $payload = [
+            'appointment_id' => $appointment->id,
+            'customer_id' => $customer->id,
+            'payment_method' => 'cash',
+            'amount_paid' => 500,
+            'lines' => [[
+                'service_id' => $service->id,
+                'therapist_id' => $therapist->id,
+            ]],
+        ];
+
+        $this->actingAs($cashier)->post(route('pos.store'), $payload)
+            ->assertRedirect();
+        $this->from(route('pos'))->post(route('pos.store'), $payload)
+            ->assertRedirect(route('pos'))
+            ->assertSessionHasErrors([
+                'appointment_id' => 'This appointment is already paid.',
+            ]);
+
+        $this->assertDatabaseCount('transactions', 1);
+        $this->assertDatabaseCount('transaction_details', 1);
+        $this->assertDatabaseCount('commissions', 1);
+        $this->assertSame('completed', $appointment->fresh()->appointment_status);
+    }
+
+    public function test_appointment_checkout_accepts_its_deactivated_addon_at_the_saved_price(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Inactive Add-on Customer']);
+        $service = Service::create([
+            'service_name' => 'Massage',
+            'duration' => 60,
+            'happy_hour_price' => 750,
+            'regular_price' => 900,
+        ]);
+        $addon = Addon::create(['addon_name' => 'Booked Aromatherapy', 'price' => 100]);
+        $therapist = Therapist::create(['therapist_name' => 'Checkout Therapist']);
+        $appointment = Appointment::create([
+            'customer_id' => $customer->id,
+            'therapist_id' => $therapist->id,
+            'service_id' => $service->id,
+            'user_id' => $cashier->id,
+            'appointment_date' => '2026-11-30',
+            'appointment_time' => '10:00:00',
+            'reserved_price' => 500,
+            'appointment_status' => 'arrived',
+        ]);
+        $appointment->addons()->sync([
+            $addon->id => ['addon_price' => 100, 'is_included' => false],
+        ]);
+        $addon->update(['price' => 150, 'is_active' => false]);
+
+        $this->actingAs($cashier)->get(route('pos', ['appointment' => $appointment->id]))
+            ->assertOk()
+            ->assertSee('Booked Aromatherapy')
+            ->assertSee('₱100.00')
+            ->assertSee('value="'.$addon->id.'"', false);
+
+        $response = $this->actingAs($cashier)->post(route('pos.store'), [
+            'appointment_id' => $appointment->id,
+            'customer_id' => $customer->id,
+            'payment_method' => 'cash',
+            'amount_paid' => 600,
+            'lines' => [[
+                'service_id' => $service->id,
+                'therapist_id' => $therapist->id,
+                'addons' => [$addon->id],
+            ]],
+        ]);
+
+        $transaction = Transaction::query()->where('appointment_id', $appointment->id)->firstOrFail();
+        $detail = $transaction->details()->firstOrFail();
+        $response->assertRedirect(route('pos.receipt', $transaction));
+        $this->assertDatabaseHas('transactions', [
+            'id' => $transaction->id,
+            'total_amount' => 600,
+        ]);
+        $this->assertDatabaseHas('detail_addons', [
+            'transaction_detail_id' => $detail->id,
+            'addon_id' => $addon->id,
+            'addon_price' => 100,
+        ]);
+    }
+
+    public function test_checkout_name_snapshots_remain_in_receipts_and_transaction_history_after_catalog_rename(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-30 12:00:00', 'Asia/Manila'));
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Snapshot Customer']);
+        $service = Service::create([
+            'service_name' => 'Original Massage Name',
+            'duration' => 60,
+            'happy_hour_price' => 500,
+            'regular_price' => 500,
+        ]);
+        $addon = Addon::create(['addon_name' => 'Original Add-on Name', 'price' => 100]);
+        $therapist = Therapist::create(['therapist_name' => 'Snapshot Therapist']);
+
+        $this->actingAs($cashier)->post(route('pos.store'), [
+            'customer_id' => $customer->id,
+            'payment_method' => 'cash',
+            'amount_paid' => 600,
+            'lines' => [[
+                'service_id' => $service->id,
+                'therapist_id' => $therapist->id,
+                'addons' => [$addon->id],
+            ]],
+        ])->assertRedirect();
+
+        $transaction = Transaction::query()->firstOrFail();
+        $detail = $transaction->details()->firstOrFail();
+        $service->update(['service_name' => 'Renamed Massage']);
+        $addon->update(['addon_name' => 'Renamed Add-on']);
+
+        $this->assertDatabaseHas('transaction_details', [
+            'id' => $detail->id,
+            'service_name_snapshot' => 'Original Massage Name',
+        ]);
+        $this->assertDatabaseHas('detail_addons', [
+            'transaction_detail_id' => $detail->id,
+            'addon_name_snapshot' => 'Original Add-on Name',
+        ]);
+
+        $this->actingAs($cashier)->get(route('pos.receipt', $transaction))
+            ->assertOk()
+            ->assertSee('Original Massage Name')
+            ->assertSee('Original Add-on Name')
+            ->assertDontSee('Renamed Massage')
+            ->assertDontSee('Renamed Add-on');
+
+        $this->actingAs($cashier)->get(route('transactions.show', $transaction))
+            ->assertOk()
+            ->assertJsonPath('lines.0.service', 'Original Massage Name')
+            ->assertJsonPath('lines.0.addons.0.name', 'Original Add-on Name');
+
+        $this->actingAs($cashier)->get('/transactions')
+            ->assertOk()
+            ->assertSee('Original Massage Name')
+            ->assertSee('Original Add-on Name')
+            ->assertDontSee('Renamed Massage')
+            ->assertDontSee('Renamed Add-on');
     }
 
     public function test_cash_checkout_rejects_an_amount_below_the_total(): void

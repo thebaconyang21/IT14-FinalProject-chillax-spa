@@ -34,6 +34,7 @@ class SpaMenuSeederTest extends TestCase
         ]);
         $this->assertDatabaseHas('services', [
             'service_name' => 'Combo (Swedish Massage + 1 Add-on)',
+            'is_combo' => true,
             'duration' => 60,
             'happy_hour_price' => 400,
             'regular_price' => null,

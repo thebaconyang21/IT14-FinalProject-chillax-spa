@@ -32,7 +32,7 @@ class DashboardController extends Controller
             ->map(static fn (int|string $count): int => (int) $count)
             ->all();
         $appointmentStatusCounts = array_replace(
-            array_fill_keys(['pending', 'confirmed', 'arrived', 'in_service', 'completed', 'cancelled'], 0),
+            array_fill_keys(['pending', 'confirmed', 'arrived', 'in_service', 'service_finished', 'completed', 'cancelled'], 0),
             $statusCounts,
         );
         $appointmentCount = array_sum(array_diff_key($appointmentStatusCounts, ['cancelled' => true]));

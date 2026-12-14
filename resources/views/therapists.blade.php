@@ -152,13 +152,13 @@
                             <td class="whitespace-nowrap px-4 py-4 text-right font-medium text-ink">₱{{ number_format((float) $therapist->total_sales, 2) }}</td>
                             <td class="whitespace-nowrap px-4 py-4 text-right font-semibold text-maroon">₱{{ number_format((float) $therapist->commission, 2) }}</td>
                             <td class="px-4 py-4">
-                                <div class="flex justify-end gap-2">
-                                    <button type="button" data-therapist-action="view" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-maroon transition hover:border-gold hover:bg-gold/10">View</button>
-                                    <button type="button" data-therapist-action="edit" data-confirm-edit data-record-name="{{ $therapist->therapist_name }}" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-ink transition hover:border-gold hover:bg-gold/10">Edit</button>
+                                <div class="flex items-center justify-end gap-2 whitespace-nowrap">
+                                    <x-action-button icon="eye" variant="neutral" data-therapist-action="view">View Details</x-action-button>
+                                    <x-action-button icon="edit" variant="gold" data-therapist-action="edit" data-confirm-edit data-record-name="{{ $therapist->therapist_name }}">Edit Therapist</x-action-button>
                                     <form method="POST" action="{{ route('therapists.toggle', $therapist) }}" @if ($therapist->is_active) data-confirm-delete data-confirm-message="Archive this therapist?" @endif>
                                         @csrf
                                         @method('PATCH')
-                                        <button type="submit" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-maroon transition hover:border-gold hover:bg-gold/10">{{ $therapist->is_active ? 'Deactivate' : 'Activate' }}</button>
+                                        <x-action-button type="submit" icon="{{ $therapist->is_active ? 'toggle-off' : 'toggle-on' }}" variant="{{ $therapist->is_active ? 'amber' : 'emerald' }}">{{ $therapist->is_active ? 'Deactivate Therapist' : 'Activate Therapist' }}</x-action-button>
                                     </form>
                                 </div>
                             </td>
@@ -593,7 +593,7 @@
             }
         });
 
-        document.addEventListener('keydown', (event) => {
+        const handleTherapistKeydown = (event) => {
             if (event.key === 'Escape') {
                 if (!therapistModal.classList.contains('hidden')) {
                     setTherapistModalOpen(false);
@@ -601,7 +601,11 @@
                     setTherapistPanelOpen(false);
                 }
             }
-        });
+        };
+        document.addEventListener('keydown', handleTherapistKeydown);
+        document.addEventListener('app:page-unloading', () => {
+            document.removeEventListener('keydown', handleTherapistKeydown);
+        }, {once: true});
 
         @if ($errors->hasAny(['therapist_name', 'contact_number', 'availability_status']))
             openTherapistEditor({

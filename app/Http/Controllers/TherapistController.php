@@ -146,7 +146,7 @@ class TherapistController extends Controller
             'completed_services' => $therapist->transactionDetails->map(
                 fn (TransactionDetail $detail): array => [
                     'date' => Carbon::parse($detail->transaction->transaction_date)->format('M j, Y'),
-                    'service_name' => $detail->service->service_name,
+                    'service_name' => $detail->service_name_snapshot ?? $detail->service->service_name,
                     'customer_name' => $detail->transaction->customer->customer_name,
                     'subtotal' => $detail->subtotal,
                     'commission' => $detail->commission?->commission_amount,

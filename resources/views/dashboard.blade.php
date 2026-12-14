@@ -44,6 +44,7 @@
             'confirmed' => 'Confirmed',
             'arrived' => 'Arrived',
             'in_service' => 'In Service',
+            'service_finished' => 'Service Finished',
             'completed' => 'Completed',
             'cancelled' => 'Cancelled',
         ];
@@ -52,6 +53,7 @@
             'confirmed' => 'bg-violet-100 text-violet-800',
             'arrived' => 'bg-sky-100 text-sky-800',
             'in_service' => 'bg-teal-100 text-teal-800',
+            'service_finished' => 'bg-amber-100 text-amber-800',
             'completed' => 'bg-emerald-100 text-emerald-800',
             'cancelled' => 'bg-gray-100 text-gray-700',
         ];
@@ -60,6 +62,7 @@
             'confirmed' => 'bg-violet-500',
             'arrived' => 'bg-sky-500',
             'in_service' => 'bg-teal-600',
+            'service_finished' => 'bg-amber-500',
             'completed' => 'bg-emerald-500',
             'cancelled' => 'bg-gray-500',
         ];
@@ -74,7 +77,10 @@
                         <h2 class="mt-1 font-display text-3xl text-maroon">Weekly Sales</h2>
                         <p class="mt-1 text-sm text-ink/55">Paid transactions, including today</p>
                     </div>
-                    <span class="rounded-xl bg-gold/15 px-3.5 py-2 text-sm font-bold text-maroon">₱{{ number_format($weeklyTotal, 2) }}</span>
+                    <div class="weekly-sales-total shrink-0 rounded-xl px-4 py-2.5 text-right" aria-label="Total sales over the last seven days">
+                        <span class="weekly-sales-total-label block text-[10px] font-bold uppercase tracking-[0.12em]">7-day total</span>
+                        <span class="weekly-sales-total-value mt-0.5 block">₱{{ number_format($weeklyTotal, 2) }}</span>
+                    </div>
                 </div>
                 @if ($hasWeeklySales)
                     <div class="h-[250px] w-full sm:h-[290px]">

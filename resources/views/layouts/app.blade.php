@@ -8,18 +8,36 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Nunito+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        (() => {
+            const applySavedTheme = () => {
+                const theme = localStorage.getItem('theme') ?? localStorage.getItem('chillax-theme');
+
+                document.documentElement.classList.toggle('dark', theme === 'dark');
+
+                if (theme !== null && localStorage.getItem('theme') === null) {
+                    localStorage.setItem('theme', theme);
+                }
+            };
+
+            applySavedTheme();
+            document.addEventListener('turbo:load', applySavedTheme);
+            document.addEventListener('livewire:navigated', applySavedTheme);
+        })();
+    </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-cream font-sans text-ink antialiased">
     <div id="sidebar-overlay" class="fixed inset-0 z-30 hidden bg-ink/50 md:hidden"></div>
 
     <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col bg-maroon text-white shadow-2xl transition-transform duration-300 ease-in-out md:translate-x-0">
-        <a href="{{ route('dashboard') }}" class="flex flex-col items-center border-b border-white/10 px-6 py-6 text-center">
+        <a href="{{ route('dashboard') }}" data-skeleton="dashboard" class="flex flex-col items-center border-b border-white/10 px-6 py-6 text-center">
             <span class="brand-wordmark text-5xl leading-none text-gold drop-shadow-sm">Chillax Spa</span>
             <span class="mt-2 text-[10px] tracking-[0.18em] text-white/75">Relax &bull; Refresh &bull; Rejuvenate</span>
         </a>
 
-        <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-5" aria-label="Main navigation">
+        <nav class="relative flex-1 overflow-y-auto px-3 py-5" aria-label="Main navigation">
+            <div class="sidebar-active-pill" aria-hidden="true"></div>
             @php
                 $menuItems = [
                     ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'dashboard'],
@@ -34,49 +52,52 @@
                 ];
             @endphp
 
-            @foreach ($menuItems as $item)
-                @if (! ($item['admin_only'] ?? false) || auth()->user()?->isAdmin())
-                @php
-                    $isActive = isset($item['route']) && request()->routeIs($item['route']);
-                @endphp
-                <a href="{{ isset($item['route']) ? route($item['route']) : '#' }}"
-                    @if ($isActive) aria-current="page" @endif
-                    class="flex min-h-12 items-center gap-3 rounded-lg px-4 py-3 text-[13px] transition {{ $isActive ? 'bg-gold font-semibold text-maroon shadow-sm' : 'text-white/80 hover:translate-x-0.5 hover:bg-white/10 hover:text-white' }}">
-                    <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        @switch($item['icon'])
-                            @case('dashboard')
-                                <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
-                                @break
-                            @case('calendar')
-                                <rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/>
-                                @break
-                            @case('users')
-                                <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6M23 11h-6"/>
-                                @break
-                            @case('spa')
-                                <path d="M12 21c-4-3-7-6-7-10a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 4-3 7-7 10Z"/><path d="M12 9c-2-3-2-5 0-7 2 2 2 4 0 7ZM5 13c-2-1-3-3-3-5 3 0 5 1 6 4M19 13c2-1 3-3 3-5-3 0-5 1-6 4"/>
-                                @break
-                            @case('person')
-                                <circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0M19 8h3M20.5 6.5v3"/>
-                                @break
-                            @case('cart')
-                                <path d="M3 3h2l2.4 12.4a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L22 8H6"/><circle cx="10" cy="21" r="1"/><circle cx="18" cy="21" r="1"/>
-                                @break
-                            @case('receipt')
-                                <path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/>
-                                @break
-                            @case('chart')
-                                <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>
-                                @break
-                            @case('settings')
-                                <circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 1 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 1 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 1 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 1 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 1 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V4a1.7 1.7 0 1 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 1 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 1 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2.9Z"/>
-                                @break
-                        @endswitch
-                    </svg>
-                    <span>{{ $item['label'] }}</span>
-                </a>
-                @endif
-            @endforeach
+            <div class="space-y-1">
+                @foreach ($menuItems as $item)
+                    @if (! ($item['admin_only'] ?? false) || auth()->user()?->isAdmin())
+                    @php
+                        $isActive = isset($item['route']) && request()->routeIs($item['route']);
+                    @endphp
+                    <a href="{{ isset($item['route']) ? route($item['route']) : '#' }}"
+                        data-skeleton="{{ $item['route'] }}"
+                        @if ($isActive) aria-current="page" @endif
+                        class="relative z-[1] flex min-h-12 items-center gap-3 rounded-lg px-4 py-3 text-[13px] text-white/80 transition {{ ! $isActive ? 'hover:translate-x-0.5 hover:bg-white/10 hover:text-white' : '' }}">
+                        <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            @switch($item['icon'])
+                                @case('dashboard')
+                                    <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+                                    @break
+                                @case('calendar')
+                                    <rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/>
+                                    @break
+                                @case('users')
+                                    <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6M23 11h-6"/>
+                                    @break
+                                @case('spa')
+                                    <path d="M12 21c-4-3-7-6-7-10a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 4-3 7-7 10Z"/><path d="M12 9c-2-3-2-5 0-7 2 2 2 4 0 7ZM5 13c-2-1-3-3-3-5 3 0 5 1 6 4M19 13c2-1 3-3 3-5-3 0-5 1-6 4"/>
+                                    @break
+                                @case('person')
+                                    <circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0M19 8h3M20.5 6.5v3"/>
+                                    @break
+                                @case('cart')
+                                    <path d="M3 3h2l2.4 12.4a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L22 8H6"/><circle cx="10" cy="21" r="1"/><circle cx="18" cy="21" r="1"/>
+                                    @break
+                                @case('receipt')
+                                    <path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/>
+                                    @break
+                                @case('chart')
+                                    <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>
+                                    @break
+                                @case('settings')
+                                    <circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 1 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 1 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 1 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 1 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 1 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V4a1.7 1.7 0 1 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 1 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 1 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2.9Z"/>
+                                    @break
+                            @endswitch
+                        </svg>
+                        <span>{{ $item['label'] }}</span>
+                    </a>
+                    @endif
+                @endforeach
+            </div>
         </nav>
 
         <div class="border-t border-white/15 p-3">
@@ -95,11 +116,18 @@
             <button id="sidebar-toggle" type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink transition hover:bg-maroon/5 focus:outline-none focus:ring-2 focus:ring-gold md:hidden" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar">
                 <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
-            <div class="hidden text-sm text-ink/60 sm:block">@yield('breadcrumb', 'Spa Management')</div>
+            <div data-app-breadcrumb class="hidden text-sm text-ink/60 sm:block">@yield('breadcrumb', 'Spa Management')</div>
             <div class="ml-auto flex items-center gap-3">
+                <button id="theme-toggle" type="button" class="inline-flex min-h-9 items-center gap-2 rounded-full px-2 py-1 text-xs font-semibold text-ink transition hover:bg-maroon/5 focus:outline-none focus:ring-2 focus:ring-gold" aria-label="Switch to dark mode" aria-pressed="false">
+                    <span class="flex h-7 w-7 items-center justify-center rounded-full bg-gold/15 text-maroon" aria-hidden="true">
+                        <svg data-theme-icon="moon" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></svg>
+                        <svg data-theme-icon="sun" class="hidden h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+                    </span>
+                    <span id="theme-toggle-label">Dark mode</span>
+                </button>
                 <div class="text-right">
                     <p class="text-sm font-semibold">{{ auth()->user()->name ?? 'Jane Dela Cruz' }}</p>
-                    <p class="text-xs text-ink/60">{{ auth()->user()?->isAdmin() ? 'Administrator' : 'Cashier / Staff' }}</p>
+                    <p class="text-xs text-ink/60">{{ auth()->user()?->isAdmin() ? 'Administrator' : 'Cashier' }}</p>
                 </div>
                 @php
                     $layoutUserName = auth()->user()->name ?? 'Jane Dela Cruz';
@@ -113,9 +141,15 @@
             </div>
         </header>
 
-        <main class="mx-auto w-full max-w-[1600px] p-4 sm:p-7 lg:p-9">
+        <main class="app-page-content mx-auto w-full max-w-[1600px] p-4 sm:p-7 lg:p-9">
             @yield('content')
         </main>
+    </div>
+
+    <div id="sidebar-skeleton-templates" hidden aria-hidden="true">
+        @foreach (['dashboard', 'appointments', 'customers', 'services', 'therapists', 'pos', 'transactions', 'reports', 'users'] as $skeleton)
+            <template id="sidebar-skeleton-{{ $skeleton }}">@include('components.skeletons.'.$skeleton)</template>
+        @endforeach
     </div>
 
     <script>

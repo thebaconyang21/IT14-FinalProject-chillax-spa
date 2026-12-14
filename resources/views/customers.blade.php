@@ -139,13 +139,13 @@
                                 <td class="whitespace-nowrap px-4 py-4 text-ink/75 sm:px-5">{{ $customer->total_visits }}</td>
                                 <td class="whitespace-nowrap px-4 py-4 text-ink/75 sm:px-5">{{ $lastVisit }}</td>
                                 <td class="px-4 py-4 sm:px-5">
-                                    <div class="flex justify-end gap-2">
-                                        <button type="button" data-customer-action="view" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-maroon transition hover:border-gold hover:bg-gold/10">View</button>
-                                        <button type="button" data-customer-action="edit" data-confirm-edit data-record-name="{{ $customer->customer_name }}" class="rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-ink transition hover:border-gold hover:bg-gold/10">Edit</button>
+                                    <div class="flex items-center justify-end gap-2 whitespace-nowrap">
+                                        <x-action-button icon="eye" variant="neutral" data-customer-action="view">View Details</x-action-button>
+                                        <x-action-button icon="edit" variant="gold" data-customer-action="edit" data-confirm-edit data-record-name="{{ $customer->customer_name }}">Edit Customer</x-action-button>
                                         <form method="POST" action="{{ route('customers.destroy', $customer) }}" data-confirm-delete data-record-name="{{ $customer->customer_name }}">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-700 transition hover:bg-red-50">Archive</button>
+                                            <x-action-button type="submit" icon="archive" variant="danger">Archive Customer</x-action-button>
                                         </form>
                                     </div>
                                 </td>
@@ -526,7 +526,7 @@
             @endif
         }
 
-        document.addEventListener('keydown', (event) => {
+        const handleCustomerKeydown = (event) => {
             if (event.key === 'Escape' && !customerModal.classList.contains('hidden')) {
                 setCustomerModalOpen(false);
             }
@@ -534,7 +534,11 @@
             if (event.key === 'Escape' && importModal && !importModal.classList.contains('hidden')) {
                 setImportModalOpen(false);
             }
-        });
+        };
+        document.addEventListener('keydown', handleCustomerKeydown);
+        document.addEventListener('app:page-unloading', () => {
+            document.removeEventListener('keydown', handleCustomerKeydown);
+        }, {once: true});
 
         const downloadRejectedButton = document.getElementById('download-rejected-rows');
 

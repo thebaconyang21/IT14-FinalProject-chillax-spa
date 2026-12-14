@@ -8,8 +8,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
@@ -144,7 +144,7 @@ class ReportController extends Controller
     {
         $driver = DB::connection()->getDriverName();
         $localDateTime = match ($driver) {
-            'mysql', 'mariadb' => "DATE_ADD(transactions.transaction_date, INTERVAL 8 HOUR)",
+            'mysql', 'mariadb' => 'DATE_ADD(transactions.transaction_date, INTERVAL 8 HOUR)',
             'sqlite' => "datetime(transactions.transaction_date, '+8 hours')",
             'pgsql' => "(transactions.transaction_date + INTERVAL '8 hours')",
             'sqlsrv' => 'DATEADD(hour, 8, transactions.transaction_date)',
@@ -183,9 +183,10 @@ class ReportController extends Controller
             ->join('services', 'services.id', '=', 'transaction_details.service_id')
             ->where('transactions.payment_status', 'paid')
             ->whereBetween('transactions.transaction_date', [$range->utcStart(), $range->utcEnd()])
-            ->select('services.service_name')
+            ->selectRaw('COALESCE(transaction_details.service_name_snapshot, services.service_name) as service_name')
             ->selectRaw('COUNT(transaction_details.id) as times_availed, COALESCE(SUM(transaction_details.subtotal), 0) as total_sales')
-            ->groupBy('services.id', 'services.service_name')
+            ->groupByRaw('COALESCE(transaction_details.service_name_snapshot, services.service_name)')
+            ->groupBy('services.id')
             ->orderByDesc('total_sales')
             ->limit(10)
             ->get();

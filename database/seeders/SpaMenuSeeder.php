@@ -14,7 +14,7 @@ class SpaMenuSeeder extends Seeder
     {
         $services = [
             ['service_name' => 'Swedish Massage', 'duration' => 60, 'happy_hour_price' => 300, 'regular_price' => 350],
-            ['service_name' => 'Combo (Swedish Massage + 1 Add-on)', 'duration' => 60, 'happy_hour_price' => 400, 'regular_price' => null],
+            ['service_name' => 'Combo (Swedish Massage + 1 Add-on)', 'is_combo' => true, 'duration' => 60, 'happy_hour_price' => 400, 'regular_price' => null],
             ['service_name' => 'Therapeutic Massage', 'duration' => 90, 'happy_hour_price' => null, 'regular_price' => 500],
             ['service_name' => 'Foot Massage', 'duration' => 60, 'happy_hour_price' => null, 'regular_price' => 400],
         ];

@@ -27,11 +27,13 @@ class AppointmentController extends Controller
     {
         $validated = $request->validate([
             'date' => ['sometimes', 'required', 'date_format:Y-m-d'],
-            'status' => ['sometimes', 'nullable', Rule::in(['all', 'upcoming', 'pending', 'confirmed', 'arrived', 'in_service', 'completed', 'cancelled'])],
+            'status' => ['sometimes', 'nullable', Rule::in(['all', 'upcoming', 'pending', 'confirmed', 'arrived', 'in_service', 'service_finished', 'completed', 'cancelled'])],
             'search' => ['sometimes', 'nullable', 'string'],
             'service_id' => ['sometimes', 'nullable', 'integer', 'exists:services,id'],
         ]);
-        $date = $validated['date'] ?? today()->toDateString();
+        $now = Carbon::now('Asia/Manila');
+        $today = $now->toDateString();
+        $date = $validated['date'] ?? $today;
         $status = ($validated['status'] ?? '') ?: 'all';
         $search = trim($validated['search'] ?? '');
         $serviceId = $validated['service_id'] ?? '';
@@ -73,7 +75,7 @@ class AppointmentController extends Controller
         $customers = Customer::query()->orderBy('customer_name')->get(['id', 'customer_name', 'contact_number']);
         $services = Service::query()->active()->orderBy('service_name')->get();
         $therapists = Therapist::query()->active()->orderBy('therapist_name')->get();
-        $addons = Addon::query()->active()->orderBy('addon_name')->get();
+        $addons = Addon::query()->orderBy('addon_name')->get();
 
         return view('appointments', compact(
             'appointments',
@@ -82,6 +84,7 @@ class AppointmentController extends Controller
             'therapists',
             'addons',
             'date',
+            'today',
             'status',
             'search',
             'serviceId',
@@ -110,7 +113,7 @@ class AppointmentController extends Controller
         $therapist = Therapist::query()->active()->findOrFail($validated['therapist_id']);
         $addonIds = array_values(array_unique(array_map('intval', $validated['addon_ids'] ?? [])));
 
-        if ($service->service_name === 'Combo (Swedish Massage + 1 Add-on)' && $addonIds === []) {
+        if ($service->is_combo && $addonIds === []) {
             throw ValidationException::withMessages([
                 'addon_ids' => 'Select at least one add-on for the combo service.',
             ]);
@@ -122,6 +125,30 @@ class AppointmentController extends Controller
                 ->whereKey($therapist->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+            $selectedAddons = Addon::query()
+                ->active()
+                ->whereIn('id', $addonIds)
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            if ($selectedAddons->count() !== count($addonIds)) {
+                throw ValidationException::withMessages([
+                    'addon_ids' => 'One or more selected add-ons are no longer available.',
+                ]);
+            }
+
+            $addonSyncData = [];
+            $includedAddonId = $service->is_combo
+                ? ($addonIds[0] ?? null)
+                : null;
+            foreach ($addonIds as $addonId) {
+                $addonSyncData[$addonId] = [
+                    'addon_price' => (float) $selectedAddons->get($addonId)->price,
+                    'is_included' => $addonId === $includedAddonId,
+                ];
+            }
+
             $customer = $this->customerFromValidatedInput($validated);
             if ($appointmentType === 'walk_in') {
                 $now = Carbon::now('Asia/Manila');
@@ -159,7 +186,7 @@ class AppointmentController extends Controller
                 'reserved_price' => $reservedPrice,
                 'appointment_status' => $appointmentStatus,
             ]);
-            $appointment->addons()->sync($addonIds);
+            $appointment->addons()->sync($addonSyncData);
 
             if ($appointmentType === 'walk_in') {
                 $lockedTherapist->update(['availability_status' => 'in_service']);
@@ -174,7 +201,7 @@ class AppointmentController extends Controller
 
     public function show(Appointment $appointment): JsonResponse
     {
-        $appointment->load(['customer', 'service', 'therapist']);
+        $appointment->load(['customer', 'service', 'therapist', 'addons']);
         $appointmentDate = Carbon::parse($appointment->appointment_date);
         $appointmentStart = Carbon::parse($appointment->appointment_date.' '.$appointment->appointment_time);
         $isReturningCustomer = $appointment->customer->transactions()
@@ -185,6 +212,7 @@ class AppointmentController extends Controller
             'confirmed' => 'Confirmed',
             'arrived' => 'Arrived',
             'in_service' => 'In Service',
+            'service_finished' => 'Service Finished',
             'completed' => 'Completed',
             'cancelled' => 'Cancelled',
         ];
@@ -210,18 +238,27 @@ class AppointmentController extends Controller
             'service_name' => $appointment->service->service_name,
             'service_duration' => (int) $appointment->service->duration,
             'therapist_name' => $appointment->therapist->therapist_name,
+            'addon_ids' => $appointment->addons->modelKeys(),
             'status' => $appointment->appointment_status,
             'status_label' => $statusLabels[$appointment->appointment_status],
+            'actual_ended_at' => $appointment->actual_ended_at?->format('g:i A'),
+            'early_end_reason' => $appointment->early_end_reason,
             'reserved_price' => (float) $appointment->reserved_price,
         ]);
     }
 
     public function update(Request $request, Appointment $appointment): RedirectResponse
     {
-        $validated = $request->validate($this->appointmentRules(), $this->appointmentMessages());
+        $validated = $request->validate([
+            ...$this->appointmentRules(),
+            'addon_ids' => ['sometimes', 'array'],
+            'addon_ids.*' => ['integer', Rule::exists('addons', 'id')],
+        ], $this->appointmentMessages());
+        $addonIds = array_values(array_unique(array_map('intval', $validated['addon_ids'] ?? [])));
 
-        $updated = DB::transaction(function () use ($validated, $appointment): bool {
+        $updated = DB::transaction(function () use ($validated, $appointment, $addonIds): bool {
             $lockedAppointment = Appointment::query()
+                ->with('addons')
                 ->lockForUpdate()
                 ->findOrFail($appointment->id);
 
@@ -235,6 +272,48 @@ class AppointmentController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
             $service = Service::query()->active()->findOrFail($validated['service_id']);
+            if ($service->is_combo && $addonIds === []) {
+                throw ValidationException::withMessages([
+                    'addon_ids' => 'Select at least one add-on for the combo service.',
+                ]);
+            }
+
+            $existingAddonIds = $lockedAppointment->addons->modelKeys();
+            $selectedAddons = Addon::withTrashed()
+                ->whereIn('id', $addonIds)
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+            $includedAddonId = null;
+            if ($service->is_combo) {
+                foreach ($addonIds as $addonId) {
+                    if ($lockedAppointment->addons->firstWhere('id', $addonId)?->pivot->is_included) {
+                        $includedAddonId = $addonId;
+                        break;
+                    }
+                }
+
+                $includedAddonId ??= $addonIds[0] ?? null;
+            }
+
+            $addonSyncData = [];
+            foreach ($addonIds as $addonId) {
+                $addon = $selectedAddons->get($addonId);
+                $existingAddon = $lockedAppointment->addons->firstWhere('id', $addonId);
+                if ($addon === null || (! $addon->is_active && ! in_array($addonId, $existingAddonIds, true))) {
+                    throw ValidationException::withMessages([
+                        'addon_ids' => 'Select active add-ons or keep add-ons already attached to this appointment.',
+                    ]);
+                }
+
+                $addonSyncData[$addonId] = [
+                    'addon_price' => (float) ($addon->is_active
+                        ? $addon->price
+                        : ($existingAddon?->pivot->addon_price ?? $addon->price)),
+                    'is_included' => $addonId === $includedAddonId,
+                ];
+            }
+
             $customer = $this->customerFromValidatedInput($validated);
             $reservedPrice = $this->assertSlotIsAvailable(
                 $service,
@@ -252,6 +331,7 @@ class AppointmentController extends Controller
                 'appointment_time' => $validated['appointment_time'],
                 'reserved_price' => $reservedPrice,
             ]);
+            $lockedAppointment->addons()->sync($addonSyncData);
 
             return true;
         });
@@ -282,7 +362,8 @@ class AppointmentController extends Controller
                 'pending' => ['confirmed', 'cancelled'],
                 'confirmed' => ['arrived', 'cancelled'],
                 'arrived' => ['in_service', 'cancelled'],
-                'in_service' => ['completed', 'cancelled'],
+                'in_service' => ['cancelled'],
+                'service_finished' => [],
                 'completed' => [],
                 'cancelled' => [],
             ];
@@ -316,6 +397,53 @@ class AppointmentController extends Controller
         return redirect()
             ->route('appointments', ['date' => $appointmentDate])
             ->with('success', 'Appointment status updated successfully.');
+    }
+
+    public function endEarly(Request $request, Appointment $appointment): RedirectResponse
+    {
+        $validated = $request->validate([
+            'early_end_reason' => ['nullable', 'string', 'max:255'],
+            'waive_charge' => ['sometimes', 'boolean'],
+        ]);
+        $waiveCharge = (bool) ($validated['waive_charge'] ?? false);
+
+        $appointmentDate = DB::transaction(function () use ($appointment, $validated, $waiveCharge): ?string {
+            $lockedAppointment = Appointment::query()
+                ->lockForUpdate()
+                ->findOrFail($appointment->id);
+
+            if (! in_array($lockedAppointment->appointment_status, ['arrived', 'in_service'], true)
+                || $lockedAppointment->transaction()->exists()) {
+                return null;
+            }
+
+            $therapist = Therapist::query()
+                ->whereKey($lockedAppointment->therapist_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $lockedAppointment->update([
+                'actual_ended_at' => now(),
+                'early_end_reason' => $validated['early_end_reason'] ?? null,
+                'appointment_status' => $waiveCharge ? 'cancelled' : 'service_finished',
+            ]);
+            $therapist->update(['availability_status' => 'available']);
+
+            return $lockedAppointment->appointment_date;
+        });
+
+        if ($appointmentDate === null) {
+            return back()->with('error', 'Only unpaid arrived or in-service appointments can be ended early.');
+        }
+
+        return redirect()
+            ->route('appointments', ['date' => $appointmentDate])
+            ->with(
+                'success',
+                $waiveCharge
+                    ? 'Session cancelled and charge waived. The therapist is available again.'
+                    : 'Session ended early. The full reserved price still applies, and the therapist is available again.',
+            );
     }
 
     public function availableTherapists(Request $request): JsonResponse
@@ -402,7 +530,11 @@ class AppointmentController extends Controller
     {
         $validated = $request->validate([
             'service_id' => ['required', 'integer', 'exists:services,id'],
-            'appointment_date' => ['required', 'date_format:Y-m-d'],
+            'appointment_date' => [
+                'required',
+                'date_format:Y-m-d',
+                'after_or_equal:'.Carbon::now('Asia/Manila')->toDateString(),
+            ],
             'appointment_time' => ['required', 'date_format:H:i'],
         ]);
         $service = Service::query()->active()->findOrFail($validated['service_id']);
@@ -454,7 +586,11 @@ class AppointmentController extends Controller
             'new_customer_contact' => ['nullable', 'string', Rule::regex('/^(09|\+639)\d{9}$/')],
             'service_id' => ['required', 'integer', Rule::exists('services', 'id')->where('is_active', true)],
             'therapist_id' => ['required', 'integer', Rule::exists('therapists', 'id')->where('is_active', true)],
-            'appointment_date' => ['required', 'date', 'after_or_equal:today'],
+            'appointment_date' => [
+                'required',
+                'date',
+                'after_or_equal:'.Carbon::now('Asia/Manila')->toDateString(),
+            ],
             'appointment_time' => ['required', 'date_format:H:i'],
         ];
     }
@@ -571,7 +707,7 @@ class AppointmentController extends Controller
             ]);
         }
 
-        if ($service->service_name === 'Combo (Swedish Massage + 1 Add-on)' && $addonIds === []) {
+        if ($service->is_combo && $addonIds === []) {
             throw ValidationException::withMessages([
                 'addon_ids' => 'Select at least one add-on for the combo service.',
             ]);
