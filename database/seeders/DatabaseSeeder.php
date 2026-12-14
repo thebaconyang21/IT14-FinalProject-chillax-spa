@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
         if (app()->environment(['local', 'testing'])) {
             $this->call([
                 TherapistSeeder::class,
+                TherapistAccountSeeder::class,
                 TherapistScheduleSeeder::class,
                 CustomerSeeder::class,
             ]);

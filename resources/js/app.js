@@ -20,6 +20,9 @@ if (themeToggle) {
         document.documentElement.classList.toggle('dark', isDark);
         localStorage.setItem('theme', isDark ? 'dark' : 'light');
         syncThemeToggle();
+        document.dispatchEvent(new CustomEvent('app:theme-changed', {
+            detail: {theme: isDark ? 'dark' : 'light'},
+        }));
     }
 
     themeToggle.addEventListener('click', () => {

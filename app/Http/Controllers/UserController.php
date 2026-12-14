@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Users\StoreUserRequest;
 use App\Http\Requests\Users\UpdateUserRequest;
+use App\Models\Therapist;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -12,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class UserController extends Controller
@@ -21,9 +23,10 @@ class UserController extends Controller
         $search = $request->query('search');
         $search = is_string($search) ? trim($search) : '';
         $role = $request->query('role');
-        $role = in_array($role, ['admin', 'cashier'], true) ? $role : '';
+        $role = in_array($role, ['admin', 'cashier', 'therapist'], true) ? $role : '';
 
         $users = User::query()
+            ->with('therapist')
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $query->where(function (Builder $query) use ($search): void {
                     $query->where('name', 'like', '%'.$search.'%')
@@ -35,12 +38,48 @@ class UserController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        return view('users', compact('users', 'search', 'role'));
+        $therapistProfiles = Therapist::query()
+            ->where(function (Builder $query) use ($users): void {
+                $query->where(function (Builder $query): void {
+                    $query->active()->whereNull('user_id');
+                })->orWhereIn('user_id', $users->getCollection()->modelKeys());
+            })
+            ->orderBy('therapist_name')
+            ->get();
+
+        return view('users', compact('users', 'search', 'role', 'therapistProfiles'));
     }
 
     public function store(StoreUserRequest $request): RedirectResponse
     {
-        User::create($request->validated());
+        $validated = $request->validated();
+        $attributes = Arr::only($validated, ['name', 'username', 'password', 'role']);
+        $therapistId = isset($validated['therapist_id']) ? (int) $validated['therapist_id'] : null;
+
+        DB::transaction(function () use ($attributes, $therapistId): void {
+            $therapist = null;
+
+            if ($attributes['role'] === 'therapist') {
+                $therapist = Therapist::query()
+                    ->active()
+                    ->whereNull('user_id')
+                    ->lockForUpdate()
+                    ->find($therapistId);
+
+                if ($therapist === null) {
+                    throw ValidationException::withMessages([
+                        'therapist_id' => 'The selected therapist profile is no longer available.',
+                    ]);
+                }
+            }
+
+            $user = User::create($attributes);
+
+            if ($therapist !== null) {
+                $therapist->user()->associate($user);
+                $therapist->save();
+            }
+        });
 
         return redirect()->route('users')->with('success', 'User created successfully.');
     }
@@ -49,12 +88,13 @@ class UserController extends Controller
     {
         $validated = $request->validated();
         $attributes = Arr::only($validated, ['name', 'username', 'role']);
+        $therapistId = isset($validated['therapist_id']) ? (int) $validated['therapist_id'] : null;
 
         if ($request->filled('password')) {
             $attributes['password'] = $validated['password'];
         }
 
-        $result = DB::transaction(function () use ($user, $attributes): array {
+        $result = DB::transaction(function () use ($user, $attributes, $therapistId): array {
             $activeAdmins = $this->lockActiveAdmins();
             $currentUser = User::query()->lockForUpdate()->findOrFail($user->getKey());
 
@@ -66,7 +106,42 @@ class UserController extends Controller
                 return ['type' => 'error', 'message' => 'The last active administrator cannot be demoted.'];
             }
 
+            $currentTherapist = Therapist::query()
+                ->where('user_id', $currentUser->getKey())
+                ->lockForUpdate()
+                ->first();
+            $targetTherapist = null;
+
+            if ($attributes['role'] === 'therapist') {
+                $targetTherapist = Therapist::query()
+                    ->where(function (Builder $query) use ($currentUser): void {
+                        $query->where(function (Builder $query): void {
+                            $query->active()->whereNull('user_id');
+                        })->orWhere('user_id', $currentUser->getKey());
+                    })
+                    ->lockForUpdate()
+                    ->find($therapistId);
+
+                if ($targetTherapist === null) {
+                    throw ValidationException::withMessages([
+                        'therapist_id' => 'The selected therapist profile is no longer available.',
+                    ]);
+                }
+            }
+
             $currentUser->update($attributes);
+
+            if ($currentTherapist?->getKey() !== $targetTherapist?->getKey()) {
+                if ($currentTherapist !== null) {
+                    $currentTherapist->user()->dissociate();
+                    $currentTherapist->save();
+                }
+
+                if ($targetTherapist !== null) {
+                    $targetTherapist->user()->associate($currentUser);
+                    $targetTherapist->save();
+                }
+            }
 
             return ['type' => 'success', 'message' => 'User updated successfully.'];
         });

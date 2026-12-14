@@ -29,6 +29,10 @@ body {
     letter-spacing: 0.005em;
 }
 
+.login-password-input::-ms-reveal {
+    display: none;
+}
+
 .font-display {
     font-family: 'Nunito Sans', ui-sans-serif, system-ui, sans-serif;
     font-weight: 700;
@@ -277,6 +281,68 @@ main:has(.dashboard-card) {
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
+}
+
+.appointment-status {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--appointment-status-border);
+    border-radius: 9999px;
+    background-color: var(--appointment-status-background);
+    color: var(--appointment-status-foreground);
+}
+
+.appointment-status-dot {
+    background-color: var(--appointment-status-indicator);
+}
+
+.appointment-status--pending {
+    --appointment-status-background: #fef3c7;
+    --appointment-status-foreground: #92400e;
+    --appointment-status-border: #fcd34d;
+    --appointment-status-indicator: #f59e0b;
+}
+
+.appointment-status--confirmed {
+    --appointment-status-background: #dbeafe;
+    --appointment-status-foreground: #1e40af;
+    --appointment-status-border: #93c5fd;
+    --appointment-status-indicator: #3b82f6;
+}
+
+.appointment-status--arrived {
+    --appointment-status-background: #e0e7ff;
+    --appointment-status-foreground: #4338ca;
+    --appointment-status-border: #a5b4fc;
+    --appointment-status-indicator: #6366f1;
+}
+
+.appointment-status--in_service {
+    --appointment-status-background: #ede9fe;
+    --appointment-status-foreground: #6d28d9;
+    --appointment-status-border: #c4b5fd;
+    --appointment-status-indicator: #8b5cf6;
+}
+
+.appointment-status--service_finished {
+    --appointment-status-background: #ccfbf1;
+    --appointment-status-foreground: #0f766e;
+    --appointment-status-border: #5eead4;
+    --appointment-status-indicator: #14b8a6;
+}
+
+.appointment-status--completed {
+    --appointment-status-background: #dcfce7;
+    --appointment-status-foreground: #166534;
+    --appointment-status-border: #86efac;
+    --appointment-status-indicator: #22c55e;
+}
+
+.appointment-status--cancelled {
+    --appointment-status-background: #ffe4e6;
+    --appointment-status-foreground: #be123c;
+    --appointment-status-border: #fda4af;
+    --appointment-status-indicator: #f43f5e;
 }
 
 main section.rounded-xl,
@@ -545,6 +611,20 @@ html.dark .dashboard-empty-state::after {
     border-color: rgba(255, 255, 255, 0.16);
 }
 
+html.dark .weekly-sales-total {
+    border-color: #ffe28a;
+    background: linear-gradient(135deg, #ffe28a 0%, #dca827 100%);
+    color: #351016;
+    box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.8),
+        0 0 0 1px rgba(255, 226, 138, 0.15),
+        0 10px 26px rgba(212, 164, 43, 0.3);
+}
+
+html.dark .weekly-sales-total-label {
+    color: rgba(53, 16, 22, 0.82);
+}
+
 html.dark .skeleton-block {
     background: linear-gradient(
         100deg,
@@ -619,6 +699,55 @@ html.dark [class*="text-teal-800"] {
 html.dark [class*="text-gray-600"],
 html.dark [class*="text-gray-700"] {
     color: #cbd5e1;
+}
+
+html.dark .appointment-status--pending {
+    --appointment-status-background: rgba(245, 158, 11, 0.16);
+    --appointment-status-foreground: #fcd34d;
+    --appointment-status-border: rgba(245, 158, 11, 0.38);
+    --appointment-status-indicator: #fbbf24;
+}
+
+html.dark .appointment-status--confirmed {
+    --appointment-status-background: rgba(59, 130, 246, 0.16);
+    --appointment-status-foreground: #93c5fd;
+    --appointment-status-border: rgba(59, 130, 246, 0.38);
+    --appointment-status-indicator: #60a5fa;
+}
+
+html.dark .appointment-status--arrived {
+    --appointment-status-background: rgba(99, 102, 241, 0.18);
+    --appointment-status-foreground: #a5b4fc;
+    --appointment-status-border: rgba(99, 102, 241, 0.4);
+    --appointment-status-indicator: #818cf8;
+}
+
+html.dark .appointment-status--in_service {
+    --appointment-status-background: rgba(139, 92, 246, 0.18);
+    --appointment-status-foreground: #c4b5fd;
+    --appointment-status-border: rgba(139, 92, 246, 0.4);
+    --appointment-status-indicator: #a78bfa;
+}
+
+html.dark .appointment-status--service_finished {
+    --appointment-status-background: rgba(20, 184, 166, 0.18);
+    --appointment-status-foreground: #5eead4;
+    --appointment-status-border: rgba(20, 184, 166, 0.4);
+    --appointment-status-indicator: #2dd4bf;
+}
+
+html.dark .appointment-status--completed {
+    --appointment-status-background: rgba(34, 197, 94, 0.16);
+    --appointment-status-foreground: #86efac;
+    --appointment-status-border: rgba(34, 197, 94, 0.38);
+    --appointment-status-indicator: #4ade80;
+}
+
+html.dark .appointment-status--cancelled {
+    --appointment-status-background: rgba(244, 63, 94, 0.16);
+    --appointment-status-foreground: #fda4af;
+    --appointment-status-border: rgba(244, 63, 94, 0.38);
+    --appointment-status-indicator: #fb7185;
 }
 
 @media print {

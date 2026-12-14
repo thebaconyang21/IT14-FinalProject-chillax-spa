@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Users;
 
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -25,6 +26,9 @@ class UpdateUserRequest extends FormRequest
 
     public function rules(): array
     {
+        $routeUser = $this->route('user');
+        $userId = $routeUser instanceof User ? $routeUser->getKey() : null;
+
         return [
             'name' => ['required', 'string', 'max:100'],
             'username' => [
@@ -35,7 +39,22 @@ class UpdateUserRequest extends FormRequest
                 Rule::unique('users', 'username')->ignore($this->route('user')),
             ],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
-            'role' => ['required', Rule::in(['admin', 'cashier'])],
+            'role' => ['required', Rule::in(['admin', 'cashier', 'therapist'])],
+            'therapist_id' => [
+                'exclude_unless:role,therapist',
+                'required',
+                'integer',
+                Rule::exists('therapists', 'id')->where(function ($query) use ($userId): void {
+                    $query->where(function ($query) use ($userId): void {
+                        $query->whereNull('user_id')
+                            ->where('is_active', true);
+
+                        if ($userId !== null) {
+                            $query->orWhere('user_id', $userId);
+                        }
+                    });
+                }),
+            ],
         ];
     }
 }

@@ -31,6 +31,26 @@ class AuthenticationTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_therapist_login_redirects_to_the_therapist_portal(): void
+    {
+        $therapist = Therapist::create(['therapist_name' => 'Portal Therapist']);
+        $user = User::factory()->create([
+            'username' => 'portal.therapist',
+            'password' => Hash::make('therapist123'),
+            'role' => 'therapist',
+        ]);
+        $therapist->user()->associate($user);
+        $therapist->save();
+
+        $response = $this->post('/login', [
+            'username' => 'portal.therapist',
+            'password' => 'therapist123',
+        ]);
+
+        $response->assertRedirect(route('therapist.portal'));
+        $this->assertAuthenticatedAs($user);
+    }
+
     public function test_invalid_login_returns_error_and_preserves_username(): void
     {
         $response = $this->from('/login')->post('/login', [

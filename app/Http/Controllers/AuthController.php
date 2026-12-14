@@ -28,6 +28,10 @@ class AuthController extends Controller
         ])) {
             $request->session()->regenerate();
 
+            if ($request->user()->isTherapist()) {
+                return redirect()->route('therapist.portal');
+            }
+
             return redirect()->intended('/dashboard');
         }
 

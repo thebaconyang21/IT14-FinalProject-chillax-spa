@@ -29,7 +29,16 @@ class StoreUserRequest extends FormRequest
             'name' => ['required', 'string', 'max:100'],
             'username' => ['required', 'alpha_dash', 'min:4', 'max:30', 'unique:users,username'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'role' => ['required', Rule::in(['admin', 'cashier'])],
+            'role' => ['required', Rule::in(['admin', 'cashier', 'therapist'])],
+            'therapist_id' => [
+                'exclude_unless:role,therapist',
+                'required',
+                'integer',
+                Rule::exists('therapists', 'id')->where(function ($query): void {
+                    $query->whereNull('user_id')
+                        ->where('is_active', true);
+                }),
+            ],
         ];
     }
 }

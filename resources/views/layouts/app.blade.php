@@ -29,9 +29,13 @@
 </head>
 <body class="min-h-screen bg-cream font-sans text-ink antialiased">
     <div id="sidebar-overlay" class="fixed inset-0 z-30 hidden bg-ink/50 md:hidden"></div>
+    @php
+        $isTherapistUser = auth()->user()?->isTherapist() ?? false;
+        $homeRoute = $isTherapistUser ? 'therapist.portal' : 'dashboard';
+    @endphp
 
     <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col bg-maroon text-white shadow-2xl transition-transform duration-300 ease-in-out md:translate-x-0">
-        <a href="{{ route('dashboard') }}" data-skeleton="dashboard" class="flex flex-col items-center border-b border-white/10 px-6 py-6 text-center">
+        <a href="{{ route($homeRoute) }}" data-skeleton="{{ $isTherapistUser ? 'therapist-portal' : 'dashboard' }}" class="flex flex-col items-center border-b border-white/10 px-6 py-6 text-center">
             <span class="brand-wordmark text-5xl leading-none text-gold drop-shadow-sm">Chillax Spa</span>
             <span class="mt-2 text-[10px] tracking-[0.18em] text-white/75">Relax &bull; Refresh &bull; Rejuvenate</span>
         </a>
@@ -39,17 +43,22 @@
         <nav class="relative flex-1 overflow-y-auto px-3 py-5" aria-label="Main navigation">
             <div class="sidebar-active-pill" aria-hidden="true"></div>
             @php
-                $menuItems = [
-                    ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'dashboard'],
-                    ['label' => 'Client Reception', 'icon' => 'calendar', 'route' => 'appointments'],
-                    ['label' => 'Customer Management', 'icon' => 'users', 'route' => 'customers'],
-                    ['label' => 'Service Management', 'icon' => 'spa', 'route' => 'services', 'admin_only' => true],
-                    ['label' => 'Therapist & Commission', 'icon' => 'person', 'route' => 'therapists', 'admin_only' => true],
-                    ['label' => 'Point of Sale (POS)', 'icon' => 'cart', 'route' => 'pos'],
-                    ['label' => 'Transaction History', 'icon' => 'receipt', 'route' => 'transactions'],
-                    ['label' => 'Reports', 'icon' => 'chart', 'route' => 'reports', 'admin_only' => true],
-                    ['label' => 'User Management', 'icon' => 'settings', 'route' => 'users', 'admin_only' => true],
-                ];
+                $menuItems = $isTherapistUser
+                    ? [
+                        ['label' => 'My Portal / Schedule', 'icon' => 'calendar', 'route' => 'therapist.portal', 'skeleton' => 'therapist-portal'],
+                        ['label' => 'My Commissions', 'icon' => 'chart', 'route' => 'therapist.commissions', 'skeleton' => 'therapist-commissions'],
+                    ]
+                    : [
+                        ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'dashboard'],
+                        ['label' => 'Client Reception', 'icon' => 'calendar', 'route' => 'appointments'],
+                        ['label' => 'Customer Management', 'icon' => 'users', 'route' => 'customers'],
+                        ['label' => 'Service Management', 'icon' => 'spa', 'route' => 'services', 'admin_only' => true],
+                        ['label' => 'Therapist & Commission', 'icon' => 'person', 'route' => 'therapists', 'admin_only' => true],
+                        ['label' => 'Point of Sale (POS)', 'icon' => 'cart', 'route' => 'pos'],
+                        ['label' => 'Transaction History', 'icon' => 'receipt', 'route' => 'transactions'],
+                        ['label' => 'Reports', 'icon' => 'chart', 'route' => 'reports', 'admin_only' => true],
+                        ['label' => 'User Management', 'icon' => 'settings', 'route' => 'users', 'admin_only' => true],
+                    ];
             @endphp
 
             <div class="space-y-1">
@@ -58,8 +67,8 @@
                     @php
                         $isActive = isset($item['route']) && request()->routeIs($item['route']);
                     @endphp
-                    <a href="{{ isset($item['route']) ? route($item['route']) : '#' }}"
-                        data-skeleton="{{ $item['route'] }}"
+                    <a href="{{ route($item['route']) }}"
+                        data-skeleton="{{ $item['skeleton'] ?? $item['route'] }}"
                         @if ($isActive) aria-current="page" @endif
                         class="relative z-[1] flex min-h-12 items-center gap-3 rounded-lg px-4 py-3 text-[13px] text-white/80 transition {{ ! $isActive ? 'hover:translate-x-0.5 hover:bg-white/10 hover:text-white' : '' }}">
                         <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -127,7 +136,7 @@
                 </button>
                 <div class="text-right">
                     <p class="text-sm font-semibold">{{ auth()->user()->name ?? 'Jane Dela Cruz' }}</p>
-                    <p class="text-xs text-ink/60">{{ auth()->user()?->isAdmin() ? 'Administrator' : 'Cashier' }}</p>
+                    <p class="text-xs text-ink/60">{{ auth()->user()?->isAdmin() ? 'Administrator' : ($isTherapistUser ? 'Therapist' : 'Cashier') }}</p>
                 </div>
                 @php
                     $layoutUserName = auth()->user()->name ?? 'Jane Dela Cruz';
@@ -147,7 +156,7 @@
     </div>
 
     <div id="sidebar-skeleton-templates" hidden aria-hidden="true">
-        @foreach (['dashboard', 'appointments', 'customers', 'services', 'therapists', 'pos', 'transactions', 'reports', 'users'] as $skeleton)
+        @foreach (['dashboard', 'appointments', 'customers', 'services', 'therapists', 'pos', 'transactions', 'reports', 'users', 'therapist-portal', 'therapist-commissions'] as $skeleton)
             <template id="sidebar-skeleton-{{ $skeleton }}">@include('components.skeletons.'.$skeleton)</template>
         @endforeach
     </div>

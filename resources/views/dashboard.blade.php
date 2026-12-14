@@ -48,24 +48,6 @@
             'completed' => 'Completed',
             'cancelled' => 'Cancelled',
         ];
-        $statusStyles = [
-            'pending' => 'bg-amber-100 text-amber-800',
-            'confirmed' => 'bg-violet-100 text-violet-800',
-            'arrived' => 'bg-sky-100 text-sky-800',
-            'in_service' => 'bg-teal-100 text-teal-800',
-            'service_finished' => 'bg-amber-100 text-amber-800',
-            'completed' => 'bg-emerald-100 text-emerald-800',
-            'cancelled' => 'bg-gray-100 text-gray-700',
-        ];
-        $statusDotStyles = [
-            'pending' => 'bg-amber-500',
-            'confirmed' => 'bg-violet-500',
-            'arrived' => 'bg-sky-500',
-            'in_service' => 'bg-teal-600',
-            'service_finished' => 'bg-amber-500',
-            'completed' => 'bg-emerald-500',
-            'cancelled' => 'bg-gray-500',
-        ];
     @endphp
 
     <section class="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(320px,0.8fr)]" aria-label="Spa dashboard overview">
@@ -137,10 +119,10 @@
                     @foreach ($statusLabels as $status => $label)
                         <div class="dashboard-status-tile flex items-center justify-between gap-3 rounded-xl px-3.5 py-3">
                             <dt class="flex items-center gap-2.5 text-sm font-medium text-ink">
-                                <span class="h-2 w-2 rounded-full {{ $statusDotStyles[$status] }}" aria-hidden="true"></span>
+                                <span class="appointment-status-dot appointment-status--{{ $status }} h-2 w-2 rounded-full" aria-hidden="true"></span>
                                 {{ $label }}
                             </dt>
-                            <dd class="rounded-lg px-2.5 py-1 text-sm font-bold {{ $statusStyles[$status] }}">{{ number_format($appointmentStatusCounts[$status]) }}</dd>
+                            <dd class="appointment-status appointment-status--{{ $status }} rounded-lg px-2.5 py-1 text-sm font-bold">{{ number_format($appointmentStatusCounts[$status]) }}</dd>
                         </div>
                     @endforeach
                 </dl>
@@ -202,7 +184,7 @@
                                 <td class="whitespace-nowrap px-5 py-4 text-ink/70">{{ $appointment->service->service_name }}</td>
                                 <td class="whitespace-nowrap px-5 py-4 text-ink/70">{{ $appointment->therapist->therapist_name }}</td>
                                 <td class="px-5 py-4">
-                                    <span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold {{ $statusStyles[$appointment->appointment_status] ?? 'bg-gray-100 text-gray-700' }}">{{ $statusLabels[$appointment->appointment_status] ?? ucfirst($appointment->appointment_status) }}</span>
+                                    <span class="appointment-status appointment-status--{{ $appointment->appointment_status }} whitespace-nowrap px-2.5 py-1 text-xs font-semibold">{{ $statusLabels[$appointment->appointment_status] ?? ucfirst($appointment->appointment_status) }}</span>
                                 </td>
                             </tr>
                         @empty
@@ -258,15 +240,29 @@
             const weeklyLabels = @json($weeklyLabels);
             const weeklySales = @json($weeklyValues);
             const peso = value => `₱${Number(value).toLocaleString('en-PH', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-            new Chart(document.getElementById('weekly-sales-chart'), {
+            const getWeeklySalesColors = () => document.documentElement.classList.contains('dark')
+                ? {
+                    bar: '#f3d577',
+                    border: '#ffe28a',
+                    foreground: '#f2e9eb',
+                    grid: 'rgba(255, 255, 255, 0.12)',
+                }
+                : {
+                    bar: 'rgba(97, 18, 27, 0.78)',
+                    border: '#61121B',
+                    foreground: '#342B29',
+                    grid: 'rgba(97, 18, 27, 0.08)',
+                };
+            const weeklySalesColors = getWeeklySalesColors();
+            const weeklySalesChart = new Chart(document.getElementById('weekly-sales-chart'), {
                 type: 'bar',
                 data: {
                     labels: weeklyLabels,
                     datasets: [{
                         label: 'Sales',
                         data: weeklySales,
-                        backgroundColor: 'rgba(97, 18, 27, 0.78)',
-                        borderColor: '#61121B',
+                        backgroundColor: weeklySalesColors.bar,
+                        borderColor: weeklySalesColors.border,
                         borderWidth: 1,
                         borderRadius: 8,
                         borderSkipped: false,
@@ -281,15 +277,33 @@
                         tooltip: {animation: {duration: 0}, callbacks: {label: context => `Sales: ${peso(context.parsed.y)}`}},
                     },
                     scales: {
-                        x: {grid: {display: false}, ticks: {color: '#342B29'}},
+                        x: {grid: {display: false}, ticks: {color: weeklySalesColors.foreground}},
                         y: {
                             beginAtZero: true,
-                            ticks: {color: '#342B29', callback: value => peso(value)},
-                            grid: {color: 'rgba(97, 18, 27, 0.08)'},
+                            ticks: {color: weeklySalesColors.foreground, callback: value => peso(value)},
+                            grid: {color: weeklySalesColors.grid},
                         },
                     },
                 },
             });
+
+            function updateWeeklySalesTheme() {
+                const colors = getWeeklySalesColors();
+                const dataset = weeklySalesChart.data.datasets[0];
+
+                dataset.backgroundColor = colors.bar;
+                dataset.borderColor = colors.border;
+                weeklySalesChart.options.scales.x.ticks.color = colors.foreground;
+                weeklySalesChart.options.scales.y.ticks.color = colors.foreground;
+                weeklySalesChart.options.scales.y.grid.color = colors.grid;
+                weeklySalesChart.update('none');
+            }
+
+            document.addEventListener('app:theme-changed', updateWeeklySalesTheme);
+            document.addEventListener('app:page-unloading', () => {
+                document.removeEventListener('app:theme-changed', updateWeeklySalesTheme);
+                weeklySalesChart.destroy();
+            }, {once: true});
         </script>
     @endif
 @endsection

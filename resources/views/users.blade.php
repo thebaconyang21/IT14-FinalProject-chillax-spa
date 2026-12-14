@@ -21,7 +21,7 @@
     <div class="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
             <h1 class="font-display text-5xl leading-tight text-maroon sm:text-6xl">User Management</h1>
-            <p class="mt-1 text-sm text-ink/65">Manage staff accounts, roles, and access status.</p>
+            <p class="mt-1 text-sm text-ink/65">Manage Admin and Cashier system login accounts.</p>
         </div>
         <button id="add-user-button" type="button" class="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-lg bg-gold px-5 py-3 text-sm font-semibold text-maroon shadow-sm transition hover:bg-gold/90 focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2 sm:self-auto">
             <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -42,7 +42,8 @@
             <select id="role-filter" name="role" class="h-11 w-full rounded-lg border border-maroon/15 bg-cream/30 px-3 text-sm text-ink outline-none focus:border-gold focus:ring-2 focus:ring-gold/25">
                 <option value="" @selected($role === '')>All roles</option>
                 <option value="admin" @selected($role === 'admin')>Administrator</option>
-                <option value="cashier" @selected($role === 'cashier')>Cashier-Staff</option>
+                <option value="cashier" @selected($role === 'cashier')>Cashier</option>
+                <option value="therapist" @selected($role === 'therapist')>Therapist</option>
             </select>
         </div>
         <button type="submit" class="h-11 rounded-lg bg-maroon px-5 text-sm font-semibold text-white transition hover:bg-maroon/90 focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2">Apply Filters</button>
@@ -69,14 +70,19 @@
                         @php
                             $isCurrentUser = auth()->id() === $user->id;
                         @endphp
-                        <tr data-user-row data-user-id="{{ $user->id }}" data-name="{{ $user->name }}" data-username="{{ $user->username }}" data-role="{{ $user->role }}" data-status="{{ $user->is_active ? 'active' : 'inactive' }}" data-current-user="{{ $isCurrentUser ? 'true' : 'false' }}" class="transition hover:bg-cream/45">
+                        <tr data-user-row data-user-id="{{ $user->id }}" data-name="{{ $user->name }}" data-username="{{ $user->username }}" data-role="{{ $user->role }}" data-therapist-id="{{ $user->therapist?->id }}" data-status="{{ $user->is_active ? 'active' : 'inactive' }}" data-current-user="{{ $isCurrentUser ? 'true' : 'false' }}" class="transition hover:bg-cream/45">
                             <td class="whitespace-nowrap px-5 py-4 font-medium text-ink">{{ $user->name }}</td>
                             <td class="whitespace-nowrap px-5 py-4 text-ink/70">{{ $user->username }}</td>
                             <td class="px-5 py-4">
                                 @if ($user->role === 'admin')
                                     <span class="inline-flex rounded-full bg-maroon/10 px-2.5 py-1 text-xs font-semibold text-maroon">Administrator</span>
+                                @elseif ($user->role === 'therapist')
+                                    <span class="inline-flex rounded-full bg-violet-100 px-2.5 py-1 text-xs font-semibold text-violet-800">Therapist</span>
+                                    @if ($user->therapist)
+                                        <span class="mt-1 block text-xs text-ink/60">{{ $user->therapist->therapist_name }}</span>
+                                    @endif
                                 @else
-                                    <span class="inline-flex rounded-full bg-gold/20 px-2.5 py-1 text-xs font-semibold text-maroon">Cashier-Staff</span>
+                                    <span class="inline-flex rounded-full bg-gold/20 px-2.5 py-1 text-xs font-semibold text-maroon">Cashier</span>
                                 @endif
                             </td>
                             <td class="px-5 py-4">
@@ -188,8 +194,21 @@
                     <label for="user-role" class="mb-1.5 block text-sm font-medium text-ink">Role</label>
                     <select id="user-role" name="role" required class="h-11 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink outline-none focus:border-gold focus:ring-2 focus:ring-gold/25">
                         <option value="admin">Administrator</option>
-                        <option value="cashier">Cashier-Staff</option>
+                        <option value="cashier">Cashier</option>
+                        <option value="therapist">Therapist</option>
                     </select>
+                </div>
+                <div id="therapist-profile-field" class="hidden">
+                    <label for="therapist-profile" class="mb-1.5 block text-sm font-medium text-ink">Therapist Profile</label>
+                    <select id="therapist-profile" name="therapist_id" disabled class="h-11 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink outline-none focus:border-gold focus:ring-2 focus:ring-gold/25">
+                        <option value="">Select a therapist profile</option>
+                        @foreach ($therapistProfiles as $therapistProfile)
+                            <option value="{{ $therapistProfile->id }}" data-linked-user-id="{{ $therapistProfile->user_id }}" @disabled($therapistProfile->user_id !== null)>{{ $therapistProfile->therapist_name }}{{ $therapistProfile->is_active ? '' : ' (Inactive)' }}</option>
+                        @endforeach
+                    </select>
+                    @error('therapist_id')
+                        <span class="mt-1 block text-xs text-red-700">{{ $message }}</span>
+                    @enderror
                 </div>
                 <div class="flex justify-end gap-3 border-t border-maroon/10 pt-4">
                     <button id="cancel-user-modal" type="button" class="min-h-10 rounded-lg border border-maroon/15 px-4 text-sm font-medium text-ink transition hover:bg-maroon/5">Cancel</button>
@@ -219,6 +238,9 @@
         const userModal = document.getElementById('user-modal');
         const deleteModal = document.getElementById('delete-modal');
         const userForm = document.getElementById('user-form');
+        const roleSelect = document.getElementById('user-role');
+        const therapistProfileField = document.getElementById('therapist-profile-field');
+        const therapistProfileSelect = document.getElementById('therapist-profile');
         const updateUrlTemplate = @js(route('users.update', ['user' => '__USER__']));
         const deleteForm = document.getElementById('delete-form');
         const currentUserId = @js(auth()->id());
@@ -261,7 +283,6 @@
         }
 
         function setSelfRoleValue(isCurrentUser, role) {
-            const roleSelect = document.getElementById('user-role');
             let hiddenRole = userForm.querySelector('input[data-self-role]');
             roleSelect.disabled = isCurrentUser;
 
@@ -277,6 +298,26 @@
                 hiddenRole.value = role;
             } else if (hiddenRole) {
                 hiddenRole.remove();
+            }
+        }
+
+        function syncTherapistProfileField() {
+            const isTherapistRole = roleSelect.value === 'therapist';
+            const editingUserId = document.getElementById('user-id').value;
+            therapistProfileField.classList.toggle('hidden', !isTherapistRole);
+            therapistProfileSelect.disabled = !isTherapistRole;
+            therapistProfileSelect.required = isTherapistRole;
+
+            Array.from(therapistProfileSelect.options).forEach((option) => {
+                const linkedUserId = option.dataset.linkedUserId;
+                const isLinkedToAnotherUser = linkedUserId && linkedUserId !== editingUserId;
+
+                option.disabled = Boolean(isLinkedToAnotherUser);
+                option.hidden = Boolean(isLinkedToAnotherUser);
+            });
+
+            if (!isTherapistRole) {
+                therapistProfileSelect.value = '';
             }
         }
 
@@ -296,7 +337,9 @@
             document.getElementById('password').required = !isEditing;
             document.getElementById('confirm-password').required = !isEditing;
             document.getElementById('password-hint').classList.toggle('hidden', !isEditing);
-            document.getElementById('user-role').value = user?.role ?? 'cashier';
+            roleSelect.value = user?.role ?? 'cashier';
+            therapistProfileSelect.value = user?.therapistId ?? '';
+            syncTherapistProfileField();
             setSelfRoleValue(isCurrentUser, user?.role ?? 'cashier');
             userForm.action = isEditing
                 ? updateUrlTemplate.replace('__USER__', encodeURIComponent(user.id))
@@ -306,6 +349,7 @@
             document.getElementById('full-name').focus();
         }
 
+        roleSelect.addEventListener('change', syncTherapistProfileField);
         document.getElementById('password').addEventListener('input', (event) => {
             document.getElementById('confirm-password').required =
                 !document.getElementById('user-id').value || event.target.value.length > 0;
@@ -331,6 +375,7 @@
                     name: row.dataset.name,
                     username: row.dataset.username,
                     role: row.dataset.role,
+                    therapistId: row.dataset.therapistId,
                 });
             });
         });
@@ -370,6 +415,7 @@
                     name: failedUserRow.dataset.name,
                     username: failedUserRow.dataset.username,
                     role: failedUserRow.dataset.role,
+                    therapistId: failedUserRow.dataset.therapistId,
                 }
                 : (failedUserId
                     ? {
@@ -383,7 +429,9 @@
             openUserModal(failedUser);
             document.getElementById('full-name').value = @js(old('name', ''));
             document.getElementById('username').value = @js(old('username', ''));
-            document.getElementById('user-role').value = @js(old('role', 'cashier'));
+            roleSelect.value = @js(old('role', 'cashier'));
+            therapistProfileSelect.value = @js(old('therapist_id', '')) || failedUser?.therapistId || '';
+            syncTherapistProfileField();
             document.getElementById('user-modal-errors').classList.remove('hidden');
         @endif
     </script>

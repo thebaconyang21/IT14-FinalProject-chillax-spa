@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\Service;
 use App\Models\Therapist;
 use App\Services\AppointmentScheduler;
+use App\Services\EndAppointmentEarlyAction;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
@@ -399,38 +400,22 @@ class AppointmentController extends Controller
             ->with('success', 'Appointment status updated successfully.');
     }
 
-    public function endEarly(Request $request, Appointment $appointment): RedirectResponse
-    {
+    public function endEarly(
+        Request $request,
+        Appointment $appointment,
+        EndAppointmentEarlyAction $endAppointmentEarly,
+    ): RedirectResponse {
         $validated = $request->validate([
             'early_end_reason' => ['nullable', 'string', 'max:255'],
             'waive_charge' => ['sometimes', 'boolean'],
         ]);
         $waiveCharge = (bool) ($validated['waive_charge'] ?? false);
 
-        $appointmentDate = DB::transaction(function () use ($appointment, $validated, $waiveCharge): ?string {
-            $lockedAppointment = Appointment::query()
-                ->lockForUpdate()
-                ->findOrFail($appointment->id);
-
-            if (! in_array($lockedAppointment->appointment_status, ['arrived', 'in_service'], true)
-                || $lockedAppointment->transaction()->exists()) {
-                return null;
-            }
-
-            $therapist = Therapist::query()
-                ->whereKey($lockedAppointment->therapist_id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $lockedAppointment->update([
-                'actual_ended_at' => now(),
-                'early_end_reason' => $validated['early_end_reason'] ?? null,
-                'appointment_status' => $waiveCharge ? 'cancelled' : 'service_finished',
-            ]);
-            $therapist->update(['availability_status' => 'available']);
-
-            return $lockedAppointment->appointment_date;
-        });
+        $appointmentDate = $endAppointmentEarly->handle(
+            $appointment,
+            $validated['early_end_reason'] ?? null,
+            $waiveCharge,
+        );
 
         if ($appointmentDate === null) {
             return back()->with('error', 'Only unpaid arrived or in-service appointments can be ended early.');

@@ -41,7 +41,7 @@
     <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
             <h1 class="font-display text-5xl leading-tight text-maroon sm:text-6xl">Therapist &amp; Commission</h1>
-            <p class="mt-1 text-sm text-ink/65">Manage therapist availability, services, and weekly earnings.</p>
+            <p class="mt-1 text-sm text-ink/65">Manage spa therapists, duty schedules, and commission profiles.</p>
         </div>
         <button id="add-therapist" type="button" class="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-lg bg-gold px-4 py-2.5 text-sm font-semibold text-maroon shadow-sm transition hover:bg-gold/90 focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2 sm:self-auto">
             <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
