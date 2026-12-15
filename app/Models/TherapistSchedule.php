@@ -24,6 +24,11 @@ class TherapistSchedule extends Model
         return $this->belongsTo(Therapist::class);
     }
 
+    public function shiftType(): BelongsTo
+    {
+        return $this->belongsTo(ShiftType::class, 'shift_type', 'code');
+    }
+
     public function availability(): HasOne
     {
         return $this->hasOne(TherapistAvailability::class, 'therapist_schedule_id');
