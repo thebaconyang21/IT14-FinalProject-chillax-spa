@@ -7,7 +7,9 @@ use App\Models\Commission;
 use App\Models\Therapist;
 use App\Models\TherapistSchedule;
 use App\Services\EndAppointmentEarlyAction;
+use App\Services\TherapistScheduleBookingGuard;
 use App\Services\TherapistScheduleOverlap;
+use App\Services\TherapistShiftRoster;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,26 +25,76 @@ class TherapistPortalController extends Controller
         $validated = $request->validate([
             'week_start' => ['sometimes', 'required', 'date_format:Y-m-d'],
             'date' => ['sometimes', 'required', 'date_format:Y-m-d'],
+            'view' => ['sometimes', 'required', Rule::in(['day', 'week', 'month'])],
         ]);
         $therapist = $this->authenticatedTherapist($request);
         $today = Carbon::now('Asia/Manila')->toDateString();
-        $weekStart = Carbon::parse($validated['week_start'] ?? $today, 'Asia/Manila')
+        $view = $validated['view'] ?? 'week';
+        $selectedDate = $validated['date'] ?? $validated['week_start'] ?? $today;
+        $focusDate = Carbon::parse($selectedDate, 'Asia/Manila')->startOfDay();
+        $weekStart = Carbon::parse($validated['week_start'] ?? $selectedDate, 'Asia/Manila')
             ->startOfWeek(Carbon::MONDAY);
         $weekEnd = $weekStart->copy()->addDays(6);
-        $queueDate = $validated['date'] ?? $today;
-        $defaultScheduleDate = max($today, $weekStart->toDateString());
+        $queueDate = $focusDate->toDateString();
+        $monthStart = $focusDate->copy()->startOfMonth();
+        $monthEnd = $focusDate->copy()->endOfMonth();
+        [$calendarStart, $calendarEnd] = match ($view) {
+            'day' => [$focusDate->copy(), $focusDate->copy()],
+            'month' => [
+                $monthStart->copy()->startOfWeek(Carbon::MONDAY),
+                $monthEnd->copy()->endOfWeek(Carbon::SUNDAY),
+            ],
+            default => [$weekStart->copy(), $weekEnd->copy()],
+        };
+        $previousDate = (match ($view) {
+            'day' => $focusDate->copy()->subDay(),
+            'month' => $focusDate->copy()->subMonthNoOverflow(),
+            default => $focusDate->copy()->subWeek(),
+        })->toDateString();
+        $nextDate = (match ($view) {
+            'day' => $focusDate->copy()->addDay(),
+            'month' => $focusDate->copy()->addMonthNoOverflow(),
+            default => $focusDate->copy()->addWeek(),
+        })->toDateString();
+        $periodLabel = match ($view) {
+            'day' => $focusDate->format('l, F j, Y'),
+            'month' => $focusDate->format('F Y'),
+            default => $weekStart->format('M j').' – '.$weekEnd->format('M j, Y'),
+        };
+        $defaultScheduleDate = max($today, $focusDate->toDateString());
 
         $schedules = $therapist->schedules()
-            ->whereBetween('schedule_date', [$weekStart->toDateString(), $weekEnd->toDateString()])
+            ->whereBetween('schedule_date', [$calendarStart->toDateString(), $calendarEnd->toDateString()])
             ->orderBy('schedule_date')
             ->orderBy('start_time')
             ->get();
-        $appointments = $therapist->appointments()
-            ->whereDate('appointment_date', $queueDate)
-            ->whereIn('appointment_status', ['confirmed', 'arrived', 'in_service', 'service_finished'])
+        $calendarAppointments = $therapist->appointments()
+            ->whereBetween('appointment_date', [$calendarStart->toDateString(), $calendarEnd->toDateString()])
+            ->where('appointment_status', '!=', 'cancelled')
             ->with(['customer', 'service'])
+            ->orderBy('appointment_date')
             ->orderBy('appointment_time')
             ->orderBy('id')
+            ->get();
+        $appointmentsByDate = $calendarAppointments->groupBy(
+            fn (Appointment $appointment): string => Carbon::parse($appointment->appointment_date)->toDateString(),
+        );
+        $appointments = $appointmentsByDate->get($queueDate, collect());
+        $appointmentHistory = $therapist->appointments()
+            ->whereDate('appointment_date', '<=', $today)
+            ->whereIn('appointment_status', ['service_finished', 'completed'])
+            ->with(['customer', 'service'])
+            ->orderByDesc('appointment_date')
+            ->orderByDesc('appointment_time')
+            ->paginate(10, ['*'], 'history_page')
+            ->withQueryString();
+        $calendarDays = [];
+        for ($day = $calendarStart->copy(); $day->lte($calendarEnd); $day->addDay()) {
+            $calendarDays[] = $day->copy();
+        }
+        $scheduleRequests = $therapist->scheduleRequests()
+            ->latest('id')
+            ->limit(20)
             ->get();
 
         return view('therapist-portal', compact(
@@ -50,23 +102,42 @@ class TherapistPortalController extends Controller
             'today',
             'weekStart',
             'weekEnd',
+            'view',
+            'focusDate',
+            'periodLabel',
+            'previousDate',
+            'nextDate',
+            'calendarStart',
+            'calendarEnd',
+            'calendarDays',
             'queueDate',
             'defaultScheduleDate',
             'schedules',
+            'appointmentsByDate',
+            'scheduleRequests',
             'appointments',
+            'appointmentHistory',
         ));
     }
 
-    public function storeSchedule(Request $request, TherapistScheduleOverlap $scheduleOverlap): RedirectResponse
+    public function storeSchedule(
+        Request $request,
+        TherapistScheduleOverlap $scheduleOverlap,
+        TherapistShiftRoster $shiftRoster,
+    ): RedirectResponse
     {
         $therapist = $this->authenticatedTherapist($request);
         $validated = $request->validate($this->scheduleRules());
 
-        $created = DB::transaction(function () use ($therapist, $validated, $scheduleOverlap): bool {
+        $result = DB::transaction(function () use ($therapist, $validated, $scheduleOverlap, $shiftRoster): ?string {
             $lockedTherapist = Therapist::query()
                 ->lockForUpdate()
                 ->findOrFail($therapist->getKey());
             abort_unless($lockedTherapist->is_active, 403);
+
+            if ($shiftRoster->hasPublishedShift((int) $lockedTherapist->getKey(), $validated['schedule_date'])) {
+                return 'published_shift';
+            }
 
             if ($scheduleOverlap->exists(
                 (int) $lockedTherapist->getKey(),
@@ -74,7 +145,7 @@ class TherapistPortalController extends Controller
                 $validated['start_time'].':00',
                 $validated['end_time'].':00',
             )) {
-                return false;
+                return 'overlap';
             }
 
             $lockedTherapist->schedules()->create([
@@ -83,11 +154,13 @@ class TherapistPortalController extends Controller
                 'end_time' => $validated['end_time'].':00',
             ]);
 
-            return true;
+            return null;
         });
 
-        if (! $created) {
-            return back()->withInput()->with('error', 'This overlaps another duty shift.');
+        if ($result !== null) {
+            return back()->withInput()->with('error', $result === 'published_shift'
+                ? 'Assigned shifts are managed by your administrator. Submit a schedule request for a change.'
+                : 'This overlaps another duty shift.');
         }
 
         return back()->with('success', 'Duty shift added successfully.');
@@ -97,12 +170,15 @@ class TherapistPortalController extends Controller
         Request $request,
         TherapistSchedule $schedule,
         TherapistScheduleOverlap $scheduleOverlap,
+        TherapistScheduleBookingGuard $bookingGuard,
+        TherapistShiftRoster $shiftRoster,
     ): RedirectResponse {
         $therapist = $this->authenticatedTherapist($request);
         abort_unless((int) $schedule->therapist_id === (int) $therapist->getKey(), 403);
+        abort_if($schedule->shift_type !== null, 403, 'Assigned shifts can only be changed by an administrator.');
         $validated = $request->validate($this->scheduleRules());
 
-        $updated = DB::transaction(function () use ($therapist, $schedule, $validated, $scheduleOverlap): bool {
+        $updated = DB::transaction(function () use ($therapist, $schedule, $validated, $scheduleOverlap, $bookingGuard, $shiftRoster): bool {
             $lockedSchedule = TherapistSchedule::query()
                 ->lockForUpdate()
                 ->findOrFail($schedule->getKey());
@@ -112,6 +188,23 @@ class TherapistPortalController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($therapist->getKey());
             abort_unless($lockedTherapist->is_active, 403);
+
+            if ($shiftRoster->hasPublishedShift(
+                (int) $lockedTherapist->getKey(),
+                $validated['schedule_date'],
+                (int) $lockedSchedule->getKey(),
+            )) {
+                return false;
+            }
+
+            if ($bookingGuard->wouldInvalidateAppointments($lockedSchedule, [
+                'therapist_id' => (int) $lockedTherapist->getKey(),
+                'schedule_date' => $validated['schedule_date'],
+                'start_time' => $validated['start_time'].':00',
+                'end_time' => $validated['end_time'].':00',
+            ])) {
+                return false;
+            }
 
             if ($scheduleOverlap->exists(
                 (int) $lockedTherapist->getKey(),
@@ -139,13 +232,18 @@ class TherapistPortalController extends Controller
         return back()->with('success', 'Duty shift updated successfully.');
     }
 
-    public function destroySchedule(Request $request, TherapistSchedule $schedule): RedirectResponse
+    public function destroySchedule(
+        Request $request,
+        TherapistSchedule $schedule,
+        TherapistScheduleBookingGuard $bookingGuard,
+    ): RedirectResponse
     {
         $therapist = $this->authenticatedTherapist($request);
         abort_unless((int) $schedule->therapist_id === (int) $therapist->getKey(), 403);
+        abort_if($schedule->shift_type !== null, 403, 'Assigned shifts can only be changed by an administrator.');
         $today = Carbon::now('Asia/Manila')->toDateString();
 
-        $deleted = DB::transaction(function () use ($therapist, $schedule, $today): bool {
+        $deleted = DB::transaction(function () use ($therapist, $schedule, $today, $bookingGuard): bool {
             $lockedSchedule = TherapistSchedule::query()
                 ->lockForUpdate()
                 ->findOrFail($schedule->getKey());
@@ -160,13 +258,17 @@ class TherapistPortalController extends Controller
                 return false;
             }
 
+            if ($bookingGuard->wouldInvalidateAppointments($lockedSchedule, null)) {
+                return false;
+            }
+
             $lockedSchedule->delete();
 
             return true;
         });
 
         if (! $deleted) {
-            return back()->with('error', 'Past duty shifts cannot be removed.');
+            return back()->with('error', 'This shift cannot be removed because it is in the past or is needed for an existing appointment.');
         }
 
         return back()->with('success', 'Duty shift removed successfully.');
@@ -204,6 +306,69 @@ class TherapistPortalController extends Controller
         }
 
         return back()->with('success', 'Duty status updated successfully.');
+    }
+
+    public function updateScheduleAvailability(
+        Request $request,
+        TherapistSchedule $schedule,
+        TherapistScheduleBookingGuard $bookingGuard,
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'start_time' => ['required', 'date_format:H:i'],
+            'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
+        ]);
+        $therapist = $this->authenticatedTherapist($request);
+        abort_unless((int) $schedule->therapist_id === (int) $therapist->getKey(), 403);
+
+        $result = DB::transaction(function () use ($schedule, $therapist, $validated, $bookingGuard): ?string {
+            $lockedSchedule = TherapistSchedule::query()
+                ->lockForUpdate()
+                ->findOrFail($schedule->getKey());
+            abort_unless((int) $lockedSchedule->therapist_id === (int) $therapist->getKey(), 403);
+            abort_unless($lockedSchedule->schedule_date >= Carbon::now('Asia/Manila')->toDateString(), 403);
+
+            $startTime = $validated['start_time'].':00';
+            $endTime = $validated['end_time'].':00';
+            if ($startTime < $lockedSchedule->start_time || $endTime > $lockedSchedule->end_time) {
+                return 'outside_shift';
+            }
+
+            $replacement = [
+                'therapist_id' => (int) $lockedSchedule->therapist_id,
+                'schedule_date' => $lockedSchedule->schedule_date,
+                'start_time' => $startTime,
+                'end_time' => $endTime,
+            ];
+            if ($bookingGuard->wouldInvalidateAppointments($lockedSchedule, $replacement)) {
+                return 'appointments';
+            }
+
+            $lockedSchedule->availability()->updateOrCreate([], [
+                'start_time' => $startTime,
+                'end_time' => $endTime,
+            ]);
+
+            return null;
+        });
+
+        if ($result !== null) {
+            return back()->withInput()->with('error', $result === 'outside_shift'
+                ? 'Available hours must stay inside your assigned shift.'
+                : 'These hours would leave an existing appointment outside your availability.');
+        }
+
+        return back()->with('success', 'Available hours updated. Cashier booking availability has been refreshed.');
+    }
+
+    public function resetScheduleAvailability(Request $request, TherapistSchedule $schedule): RedirectResponse
+    {
+        $therapist = $this->authenticatedTherapist($request);
+        abort_unless((int) $schedule->therapist_id === (int) $therapist->getKey(), 403);
+        abort_unless($schedule->schedule_date >= Carbon::now('Asia/Manila')->toDateString(), 403);
+
+        $schedule->availability()->delete();
+
+        return back()->with('success', 'Available hours reset to the full assigned shift.');
     }
 
     public function updateStatus(Request $request, Appointment $appointment): RedirectResponse
