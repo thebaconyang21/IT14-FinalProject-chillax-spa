@@ -29,6 +29,10 @@ class TherapistPortalController extends Controller
         ]);
         $therapist = $this->authenticatedTherapist($request);
         $today = Carbon::now('Asia/Manila')->toDateString();
+        $recurringAvailabilities = $therapist->recurringAvailabilities()
+            ->orderBy('day_of_week')
+            ->get();
+        $recurringByDay = $recurringAvailabilities->keyBy('day_of_week');
         $view = $validated['view'] ?? 'week';
         $selectedDate = $validated['date'] ?? $validated['week_start'] ?? $today;
         $focusDate = Carbon::parse($selectedDate, 'Asia/Manila')->startOfDay();
@@ -68,6 +72,28 @@ class TherapistPortalController extends Controller
             ->orderBy('schedule_date')
             ->orderBy('start_time')
             ->get();
+        $schedules->each(function (TherapistSchedule $schedule) use ($recurringByDay): void {
+            $rule = $recurringByDay->get(Carbon::parse($schedule->schedule_date)->isoWeekday());
+            $schedule->setAttribute(
+                'effective_start_time',
+                $schedule->availability?->start_time ?? $rule?->start_time ?? $schedule->start_time,
+            );
+            $schedule->setAttribute(
+                'effective_end_time',
+                $schedule->availability?->end_time ?? $rule?->end_time ?? $schedule->end_time,
+            );
+        });
+        $todaySchedules = $therapist->schedules()
+            ->whereDate('schedule_date', $today)
+            ->get();
+        $hasTodaySchedule = $todaySchedules->isNotEmpty();
+        $todayNow = Carbon::now('Asia/Manila');
+        $currentStatus = $this->currentStatus(
+            $therapist,
+            $todaySchedules,
+            $todayNow,
+            $recurringByDay->get($todayNow->isoWeekday()),
+        );
         $calendarAppointments = $therapist->appointments()
             ->whereBetween('appointment_date', [$calendarStart->toDateString(), $calendarEnd->toDateString()])
             ->where('appointment_status', '!=', 'cancelled')
@@ -88,6 +114,18 @@ class TherapistPortalController extends Controller
             ->orderByDesc('appointment_time')
             ->paginate(10, ['*'], 'history_page')
             ->withQueryString();
+        $upcomingAppointments = $therapist->appointments()
+            ->whereBetween('appointment_date', [
+                $today,
+                Carbon::parse($today, 'Asia/Manila')->addDays(30)->toDateString(),
+            ])
+            ->whereIn('appointment_status', ['pending', 'confirmed', 'arrived', 'in_service'])
+            ->with(['customer', 'service'])
+            ->orderBy('appointment_date')
+            ->orderBy('appointment_time')
+            ->orderBy('id')
+            ->limit(20)
+            ->get();
         $calendarDays = [];
         for ($day = $calendarStart->copy(); $day->lte($calendarEnd); $day->addDay()) {
             $calendarDays[] = $day->copy();
@@ -100,6 +138,9 @@ class TherapistPortalController extends Controller
         return view('therapist-portal', compact(
             'therapist',
             'today',
+            'recurringAvailabilities',
+            'currentStatus',
+            'hasTodaySchedule',
             'weekStart',
             'weekEnd',
             'view',
@@ -117,7 +158,48 @@ class TherapistPortalController extends Controller
             'scheduleRequests',
             'appointments',
             'appointmentHistory',
+            'upcomingAppointments',
         ));
+    }
+
+    /** @param \Illuminate\Database\Eloquent\Collection<int, TherapistSchedule> $schedules */
+    private function currentStatus(Therapist $therapist, $schedules, Carbon $now, $recurringAvailability = null): string
+    {
+        if ($therapist->availability_status === 'in_service') {
+            return 'in_service';
+        }
+
+        if ($schedules->isEmpty()) {
+            return 'day_off';
+        }
+
+        if ($therapist->availability_status === 'off_duty') {
+            return 'off_duty';
+        }
+
+        $nowTime = $now->format('H:i:s');
+        foreach ($schedules as $schedule) {
+            if ($schedule->start_time > $nowTime || $schedule->end_time < $nowTime) {
+                continue;
+            }
+
+            $availabilityStart = $schedule->availability?->start_time
+                ?? $recurringAvailability?->start_time
+                ?? $schedule->start_time;
+            $availabilityEnd = $schedule->availability?->end_time
+                ?? $recurringAvailability?->end_time
+                ?? $schedule->end_time;
+            if ($availabilityStart <= $nowTime && $availabilityEnd >= $nowTime) {
+                return 'available';
+            }
+        }
+
+        $withinAssignedShift = $schedules->contains(
+            fn (TherapistSchedule $schedule): bool => $schedule->start_time <= $nowTime
+                && $schedule->end_time >= $nowTime,
+        );
+
+        return $withinAssignedShift ? 'unavailable' : 'off_duty';
     }
 
     public function storeSchedule(
@@ -137,6 +219,14 @@ class TherapistPortalController extends Controller
 
             if ($shiftRoster->hasPublishedShift((int) $lockedTherapist->getKey(), $validated['schedule_date'])) {
                 return 'published_shift';
+            }
+            if (! $shiftRoster->recurringAvailabilityFitsSchedule(
+                (int) $lockedTherapist->getKey(),
+                $validated['schedule_date'],
+                $validated['start_time'].':00',
+                $validated['end_time'].':00',
+            )) {
+                return 'recurring_availability';
             }
 
             if ($scheduleOverlap->exists(
@@ -160,7 +250,9 @@ class TherapistPortalController extends Controller
         if ($result !== null) {
             return back()->withInput()->with('error', $result === 'published_shift'
                 ? 'Assigned shifts are managed by your administrator. Submit a schedule request for a change.'
-                : 'This overlaps another duty shift.');
+                : ($result === 'recurring_availability'
+                    ? 'This shift would not contain your recurring weekly hours.'
+                    : 'This overlaps another duty shift.'));
         }
 
         return back()->with('success', 'Duty shift added successfully.');
@@ -193,6 +285,15 @@ class TherapistPortalController extends Controller
                 (int) $lockedTherapist->getKey(),
                 $validated['schedule_date'],
                 (int) $lockedSchedule->getKey(),
+            )) {
+                return false;
+            }
+            if (! $shiftRoster->recurringAvailabilityFitsSchedule(
+                (int) $lockedTherapist->getKey(),
+                $validated['schedule_date'],
+                $validated['start_time'].':00',
+                $validated['end_time'].':00',
+                $lockedSchedule->availability !== null,
             )) {
                 return false;
             }
@@ -368,7 +469,7 @@ class TherapistPortalController extends Controller
 
         $schedule->availability()->delete();
 
-        return back()->with('success', 'Available hours reset to the full assigned shift.');
+        return back()->with('success', 'Dated hours reset to recurring weekly availability or the full assigned shift.');
     }
 
     public function updateStatus(Request $request, Appointment $appointment): RedirectResponse

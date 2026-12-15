@@ -26,8 +26,23 @@
     @endif
 
     @php
-        $isOffDuty = $therapist->availability_status === 'off_duty';
-        $isInService = $therapist->availability_status === 'in_service';
+        $isOffDuty = $currentStatus === 'off_duty';
+        $isInService = $currentStatus === 'in_service';
+        $statusLabels = [
+            'available' => 'Available',
+            'in_service' => 'In Service',
+            'off_duty' => 'Off Duty',
+            'day_off' => 'Day Off',
+            'unavailable' => 'Unavailable',
+        ];
+        $statusStyles = [
+            'available' => 'text-emerald-700 dark:text-emerald-300',
+            'in_service' => 'text-blue-700 dark:text-blue-300',
+            'off_duty' => 'text-amber-700 dark:text-amber-300',
+            'day_off' => 'text-ink/55 dark:text-slate-400',
+            'unavailable' => 'text-red-700 dark:text-red-300',
+        ];
+        $weekdayNames = [1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday'];
         $hasAssignedShifts = $schedules->contains(fn ($schedule) => $schedule->shift_type !== null);
     @endphp
 
@@ -41,22 +56,24 @@
             <h2 id="duty-status-heading" class="font-semibold text-ink dark:text-white">Duty Status</h2>
             <p class="mt-1 text-sm text-ink/60 dark:text-slate-300">
                 Current status:
-                <span class="font-semibold {{ $isOffDuty ? 'text-amber-700 dark:text-amber-300' : ($isInService ? 'text-blue-700 dark:text-blue-300' : 'text-emerald-700 dark:text-emerald-300') }}">
-                    {{ $isOffDuty ? 'Off Duty' : ($isInService ? 'In Service' : 'Available') }}
+                <span class="font-semibold {{ $statusStyles[$currentStatus] }}">
+                    {{ $statusLabels[$currentStatus] }}
                 </span>
             </p>
             @if ($isInService)
                 <p class="mt-1 text-xs text-ink/55 dark:text-slate-400">Finish your active session before changing duty status.</p>
             @endif
         </div>
-        <form method="POST" action="{{ route('therapist.portal.availability') }}">
-            @csrf
-            @method('PATCH')
-            <input type="hidden" name="availability_status" value="{{ $isOffDuty ? 'available' : 'off_duty' }}">
-            <button type="submit" @disabled($isInService) class="rounded-lg px-4 py-2.5 text-sm font-semibold transition {{ $isOffDuty ? 'bg-emerald-700 text-white hover:bg-emerald-800' : 'bg-amber-600 text-white hover:bg-amber-700' }} disabled:cursor-not-allowed disabled:opacity-50">
-                {{ $isOffDuty ? 'Return to Available' : 'Go Off Duty' }}
-            </button>
-        </form>
+        @if ($hasTodaySchedule)
+            <form method="POST" action="{{ route('therapist.portal.availability') }}">
+                @csrf
+                @method('PATCH')
+                <input type="hidden" name="availability_status" value="{{ $isOffDuty ? 'available' : 'off_duty' }}">
+                <button type="submit" @disabled($isInService) class="rounded-lg px-4 py-2.5 text-sm font-semibold transition {{ $isOffDuty ? 'bg-emerald-700 text-white hover:bg-emerald-800' : 'bg-amber-600 text-white hover:bg-amber-700' }} disabled:cursor-not-allowed disabled:opacity-50">
+                    {{ $isOffDuty ? 'Return to Available' : 'Go Off Duty' }}
+                </button>
+            </form>
+        @endif
     </section>
 
     <section class="mb-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-labelledby="therapist-schedule-heading">
@@ -134,7 +151,7 @@
                             @foreach ($daySchedules->take(2) as $schedule)
                                 <div class="truncate rounded bg-emerald-50 px-1.5 py-1 text-[10px] font-medium text-emerald-800 sm:text-xs dark:bg-emerald-950 dark:text-emerald-200">
                                     {{ $schedule->shift_type ? config("therapist.shifts.{$schedule->shift_type}.label") : 'Custom shift' }}
-                                    <span class="hidden sm:inline">{{ \Illuminate\Support\Carbon::parse($schedule->availability?->start_time ?? $schedule->start_time)->format('g:i') }}–{{ \Illuminate\Support\Carbon::parse($schedule->availability?->end_time ?? $schedule->end_time)->format('g:i A') }}</span>
+                                    <span class="hidden sm:inline">{{ \Illuminate\Support\Carbon::parse($schedule->effective_start_time)->format('g:i') }}–{{ \Illuminate\Support\Carbon::parse($schedule->effective_end_time)->format('g:i A') }}</span>
                                 </div>
                             @endforeach
                             @if ($daySchedules->count() > 2)
@@ -169,8 +186,8 @@
                             <td class="whitespace-nowrap px-5 py-4 font-medium text-ink dark:text-white">{{ \Illuminate\Support\Carbon::parse($schedule->schedule_date)->format('l, M j, Y') }}</td>
                             <td class="whitespace-nowrap px-5 py-4 text-ink/70 dark:text-slate-300">{{ $schedule->shift_type ? config("therapist.shifts.{$schedule->shift_type}.label") : 'Custom duty' }}</td>
                             <td class="whitespace-nowrap px-5 py-4 text-ink/70 dark:text-slate-300">
-                                {{ \Illuminate\Support\Carbon::parse($schedule->availability?->start_time ?? $schedule->start_time)->format('g:i A') }}–{{ \Illuminate\Support\Carbon::parse($schedule->availability?->end_time ?? $schedule->end_time)->format('g:i A') }}
-                                @if ($schedule->availability)
+                                {{ \Illuminate\Support\Carbon::parse($schedule->effective_start_time)->format('g:i A') }}–{{ \Illuminate\Support\Carbon::parse($schedule->effective_end_time)->format('g:i A') }}
+                                @if ($schedule->availability || $recurringAvailabilities->contains('day_of_week', \Illuminate\Support\Carbon::parse($schedule->schedule_date)->isoWeekday()))
                                     <span class="ml-1 text-xs text-emerald-700 dark:text-emerald-300">Adjusted</span>
                                 @endif
                             </td>
@@ -182,8 +199,8 @@
                                             <form method="POST" action="{{ route('therapist.portal.schedules.availability', $schedule) }}" class="absolute right-0 z-10 mt-2 grid w-64 gap-2 rounded-xl border border-maroon/10 bg-white p-3 text-left shadow-xl dark:border-slate-700 dark:bg-slate-900">
                                                 @csrf
                                                 @method('PATCH')
-                                                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Available from<input name="start_time" type="time" min="{{ substr($schedule->start_time, 0, 5) }}" max="{{ substr($schedule->end_time, 0, 5) }}" value="{{ substr($schedule->availability?->start_time ?? $schedule->start_time, 0, 5) }}" required class="mt-1 h-9 w-full rounded border border-maroon/15 bg-white px-2 text-sm text-ink dark:border-slate-600 dark:bg-slate-800 dark:text-white"></label>
-                                                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Available until<input name="end_time" type="time" min="{{ substr($schedule->start_time, 0, 5) }}" max="{{ substr($schedule->end_time, 0, 5) }}" value="{{ substr($schedule->availability?->end_time ?? $schedule->end_time, 0, 5) }}" required class="mt-1 h-9 w-full rounded border border-maroon/15 bg-white px-2 text-sm text-ink dark:border-slate-600 dark:bg-slate-800 dark:text-white"></label>
+                                                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Available from<input name="start_time" type="time" min="{{ substr($schedule->start_time, 0, 5) }}" max="{{ substr($schedule->end_time, 0, 5) }}" value="{{ substr($schedule->effective_start_time, 0, 5) }}" required class="mt-1 h-9 w-full rounded border border-maroon/15 bg-white px-2 text-sm text-ink dark:border-slate-600 dark:bg-slate-800 dark:text-white"></label>
+                                                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Available until<input name="end_time" type="time" min="{{ substr($schedule->start_time, 0, 5) }}" max="{{ substr($schedule->end_time, 0, 5) }}" value="{{ substr($schedule->effective_end_time, 0, 5) }}" required class="mt-1 h-9 w-full rounded border border-maroon/15 bg-white px-2 text-sm text-ink dark:border-slate-600 dark:bg-slate-800 dark:text-white"></label>
                                                 <button type="submit" class="rounded-lg bg-gold px-3 py-2 text-xs font-semibold text-maroon">Publish Hours</button>
                                             </form>
                                         </details>
@@ -230,6 +247,75 @@
             </table>
         </div>
         @endif
+    </section>
+
+    <section class="mb-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-labelledby="recurring-availability-heading">
+        <div class="border-b border-maroon/10 px-5 py-4 dark:border-slate-700">
+            <h2 id="recurring-availability-heading" class="text-base font-semibold text-ink dark:text-white">Weekly Availability</h2>
+            <p class="mt-1 text-xs text-ink/55 dark:text-slate-400">Set one repeating availability window per weekday. Dated hours take precedence over these weekly hours.</p>
+        </div>
+        <form method="POST" action="{{ route('therapist.portal.recurring-availability.store') }}" class="grid gap-3 border-b border-maroon/10 bg-cream/40 p-5 sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-700 dark:bg-slate-800/60">
+            @csrf
+            <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Weekday
+                <select name="day_of_week" required class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:bg-slate-900 dark:text-white">
+                    @foreach ($weekdayNames as $weekdayNumber => $weekdayName)
+                        <option value="{{ $weekdayNumber }}" @selected((string) old('day_of_week') === (string) $weekdayNumber)>{{ $weekdayName }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Available from
+                <input name="start_time" type="time" value="{{ old('start_time') }}" required class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:bg-slate-900 dark:text-white">
+            </label>
+            <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Available until
+                <input name="end_time" type="time" value="{{ old('end_time') }}" required class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:bg-slate-900 dark:text-white">
+            </label>
+            <div class="flex items-end"><button type="submit" class="h-10 w-full rounded-lg bg-maroon px-4 text-sm font-semibold text-white hover:bg-maroon/90">Save Weekly Hours</button></div>
+        </form>
+        <div class="divide-y divide-maroon/5 dark:divide-slate-700">
+            @forelse ($recurringAvailabilities as $recurringAvailability)
+                <div class="flex items-center justify-between gap-3 px-5 py-3">
+                    <p class="text-sm font-medium text-ink dark:text-white">{{ $weekdayNames[$recurringAvailability->day_of_week] }} · {{ \Illuminate\Support\Carbon::parse($recurringAvailability->start_time)->format('g:i A') }}–{{ \Illuminate\Support\Carbon::parse($recurringAvailability->end_time)->format('g:i A') }}</p>
+                    <form method="POST" action="{{ route('therapist.portal.recurring-availability.destroy', $recurringAvailability) }}">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950">Remove</button>
+                    </form>
+                </div>
+            @empty
+                <p class="px-5 py-5 text-sm text-ink/55 dark:text-slate-400">No recurring weekly hours are set.</p>
+            @endforelse
+        </div>
+    </section>
+
+    <section class="mb-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-labelledby="upcoming-appointments-heading">
+        <div class="border-b border-maroon/10 px-5 py-4 dark:border-slate-700">
+            <h2 id="upcoming-appointments-heading" class="text-base font-semibold text-ink dark:text-white">Upcoming Appointments</h2>
+            <p class="mt-1 text-xs text-ink/55 dark:text-slate-400">Your next 30 days of assigned appointments.</p>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[640px] text-left text-sm">
+                <thead class="bg-cream/75 text-xs text-ink/70 dark:bg-slate-800 dark:text-slate-300">
+                    <tr>
+                        <th scope="col" class="px-5 py-3.5 font-semibold">Date and Time</th>
+                        <th scope="col" class="px-5 py-3.5 font-semibold">Customer</th>
+                        <th scope="col" class="px-5 py-3.5 font-semibold">Service</th>
+                        <th scope="col" class="px-5 py-3.5 font-semibold">Status</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-maroon/5 dark:divide-slate-700">
+                    @forelse ($upcomingAppointments as $upcomingAppointment)
+                        <tr>
+                            <td class="whitespace-nowrap px-5 py-4 text-ink/70 dark:text-slate-300">{{ \Illuminate\Support\Carbon::parse($upcomingAppointment->appointment_date)->format('M j, Y') }} · {{ \Illuminate\Support\Carbon::parse($upcomingAppointment->appointment_time)->format('g:i A') }}</td>
+                            <td class="px-5 py-4 font-medium text-ink dark:text-white">{{ $upcomingAppointment->customer->customer_name }}</td>
+                            <td class="px-5 py-4 text-ink/70 dark:text-slate-300">{{ $upcomingAppointment->service->service_name }}</td>
+                            <td class="px-5 py-4"><span class="appointment-status appointment-status--{{ $upcomingAppointment->appointment_status }} rounded-full px-2.5 py-1 text-xs font-semibold">{{ str($upcomingAppointment->appointment_status)->replace('_', ' ')->title() }}</span></td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="4" class="px-5 py-8 text-center text-sm text-ink/55 dark:text-slate-400">No upcoming appointments in the next 30 days.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
     </section>
 
     <section class="mb-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-labelledby="schedule-request-heading">
