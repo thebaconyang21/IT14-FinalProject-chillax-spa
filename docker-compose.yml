@@ -22,6 +22,7 @@ services:
       INITIAL_CASHIER_USERNAME: cashier
       INITIAL_CASHIER_EMAIL: cashier@example.test
       INITIAL_CASHIER_PASSWORD: ${INITIAL_CASHIER_PASSWORD:-Cashier-Chillax-2026}
+      THERAPIST_USER_PASSWORD: ${THERAPIST_USER_PASSWORD:-}
     depends_on:
       db:
         condition: service_healthy

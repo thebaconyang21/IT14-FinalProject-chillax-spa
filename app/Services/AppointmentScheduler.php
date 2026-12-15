@@ -74,13 +74,17 @@ class AppointmentScheduler
             ? $therapist->schedules
             : $therapist->schedules()->whereDate('schedule_date', $date)->get();
         $schedules->loadMissing('availability');
-        $fitsSchedule = $schedules->contains(function (TherapistSchedule $schedule) use ($date, $start, $end): bool {
+        $dayOfWeek = Carbon::parse($date)->isoWeekday();
+        $recurringAvailability = $therapist->relationLoaded('recurringAvailabilities')
+            ? $therapist->recurringAvailabilities->firstWhere('day_of_week', $dayOfWeek)
+            : $therapist->recurringAvailabilities()->where('day_of_week', $dayOfWeek)->first();
+        $fitsSchedule = $schedules->contains(function (TherapistSchedule $schedule) use ($date, $start, $end, $recurringAvailability): bool {
             if (Carbon::parse($schedule->schedule_date)->toDateString() !== $date) {
                 return false;
             }
 
-            $scheduleStart = Carbon::parse($date.' '.($schedule->availability?->start_time ?? $schedule->start_time));
-            $scheduleEnd = Carbon::parse($date.' '.($schedule->availability?->end_time ?? $schedule->end_time));
+            $scheduleStart = Carbon::parse($date.' '.($schedule->availability?->start_time ?? $recurringAvailability?->start_time ?? $schedule->start_time));
+            $scheduleEnd = Carbon::parse($date.' '.($schedule->availability?->end_time ?? $recurringAvailability?->end_time ?? $schedule->end_time));
 
             return $scheduleStart->lte($start) && $scheduleEnd->gte($end);
         });
@@ -147,6 +151,7 @@ class AppointmentScheduler
                 $query->where('availability_status', '!=', 'off_duty');
             })
             ->with([
+                'recurringAvailabilities',
                 'schedules' => static function (HasMany $query) use ($date): void {
                     $query->whereDate('schedule_date', $date);
                 },

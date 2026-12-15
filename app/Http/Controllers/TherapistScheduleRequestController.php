@@ -184,6 +184,15 @@ class TherapistScheduleRequestController extends Controller
                         || $schedule->availability->end_time > $endTime)) {
                     return 'availability';
                 }
+                if (! $shiftRoster->recurringAvailabilityFitsSchedule(
+                    (int) $therapist->getKey(),
+                    $lockedRequest->requested_date->toDateString(),
+                    $startTime,
+                    $endTime,
+                    $schedule->availability !== null,
+                )) {
+                    return 'recurring_availability';
+                }
 
                 $schedule->update([
                     'shift_type' => $lockedRequest->requested_shift,
@@ -227,6 +236,7 @@ class TherapistScheduleRequestController extends Controller
             'pending_exists' => 'You already have a pending request for that date.',
             'appointments' => 'This change would leave an existing appointment outside the therapist schedule.',
             'availability' => 'Published availability falls outside the requested shift. Ask the therapist to update their hours first.',
+            'recurring_availability' => 'The requested shift does not contain the therapist’s recurring weekly hours.',
             'capacity' => 'The requested shift already has four therapists assigned for that date.',
             'overlap' => 'The requested shift overlaps another schedule for this therapist.',
             'shift_invalid' => 'The requested shift is no longer available.',

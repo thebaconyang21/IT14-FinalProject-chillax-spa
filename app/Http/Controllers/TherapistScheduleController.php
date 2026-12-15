@@ -33,6 +33,15 @@ class TherapistScheduleController extends Controller
                 ->firstOrFail();
             abort_unless($therapist->is_active, 422, 'Inactive therapists cannot be assigned to a shift.');
 
+            if (! $shiftRoster->recurringAvailabilityFitsSchedule(
+                (int) $therapist->getKey(),
+                $validated['schedule_date'],
+                $validated['start_time'],
+                $validated['end_time'],
+            )) {
+                return 'recurring_availability';
+            }
+
             if ($validated['shift_type'] !== null) {
                 if (! $shiftRoster->hasRoom($validated['schedule_date'], $validated['shift_type'])) {
                     return 'capacity';
@@ -103,6 +112,15 @@ class TherapistScheduleController extends Controller
                 && ($lockedSchedule->availability->start_time < $validated['start_time']
                     || $lockedSchedule->availability->end_time > $validated['end_time'])) {
                 return 'availability';
+            }
+            if (! $shiftRoster->recurringAvailabilityFitsSchedule(
+                (int) $therapist->getKey(),
+                $validated['schedule_date'],
+                $validated['start_time'],
+                $validated['end_time'],
+                $lockedSchedule->availability !== null,
+            )) {
+                return 'recurring_availability';
             }
 
             if ($validated['shift_type'] !== null) {
@@ -185,6 +203,7 @@ class TherapistScheduleController extends Controller
             'assigned' => 'This therapist already has a shift assigned for that date.',
             'appointments' => 'This change would leave an existing appointment outside the therapist schedule.',
             'availability' => 'This change would place published availability outside the assigned shift. Ask the therapist to update their hours first.',
+            'recurring_availability' => 'This shift would not contain the therapist’s recurring weekly hours.',
             default => 'This overlaps an existing schedule for this therapist.',
         };
     }

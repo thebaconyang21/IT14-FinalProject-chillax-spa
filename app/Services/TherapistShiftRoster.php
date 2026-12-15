@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Models\TherapistSchedule;
+use App\Models\TherapistRecurringAvailability;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 
 class TherapistShiftRoster
 {
@@ -56,5 +58,26 @@ class TherapistShiftRoster
                 $query->where('id', '!=', $ignoreScheduleId);
             })
             ->exists();
+    }
+
+    public function recurringAvailabilityFitsSchedule(
+        int $therapistId,
+        string $date,
+        string $startTime,
+        string $endTime,
+        bool $hasDateSpecificOverride = false,
+    ): bool {
+        if ($hasDateSpecificOverride) {
+            return true;
+        }
+
+        $dayOfWeek = Carbon::parse($date)->isoWeekday();
+        $recurring = TherapistRecurringAvailability::query()
+            ->where('therapist_id', $therapistId)
+            ->where('day_of_week', $dayOfWeek)
+            ->first();
+
+        return $recurring === null
+            || ($recurring->start_time >= $startTime && $recurring->end_time <= $endTime);
     }
 }

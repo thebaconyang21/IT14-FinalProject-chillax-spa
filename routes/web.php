@@ -12,6 +12,7 @@ use App\Http\Controllers\TherapistController;
 use App\Http\Controllers\TherapistPortalController;
 use App\Http\Controllers\TherapistScheduleController;
 use App\Http\Controllers\TherapistScheduleRequestController;
+use App\Http\Controllers\TherapistRecurringAvailabilityController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
@@ -44,6 +45,10 @@ Route::middleware(['auth', 'role:therapist'])->group(function (): void {
         ->name('therapist.portal.schedules.availability');
     Route::delete('/therapist/portal/schedules/{schedule}/availability', [TherapistPortalController::class, 'resetScheduleAvailability'])
         ->name('therapist.portal.schedules.availability.reset');
+    Route::post('/therapist/portal/recurring-availability', [TherapistRecurringAvailabilityController::class, 'store'])
+        ->name('therapist.portal.recurring-availability.store');
+    Route::delete('/therapist/portal/recurring-availability/{recurringAvailability}', [TherapistRecurringAvailabilityController::class, 'destroy'])
+        ->name('therapist.portal.recurring-availability.destroy');
     Route::patch('/therapist/portal/appointments/{appointment}/status', [TherapistPortalController::class, 'updateStatus'])
         ->name('therapist.portal.appointments.status');
     Route::patch('/therapist/portal/appointments/{appointment}/end-early', [TherapistPortalController::class, 'endEarly'])
