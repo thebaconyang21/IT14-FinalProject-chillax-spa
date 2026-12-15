@@ -73,13 +73,14 @@ class AppointmentScheduler
         $schedules = $therapist->relationLoaded('schedules')
             ? $therapist->schedules
             : $therapist->schedules()->whereDate('schedule_date', $date)->get();
+        $schedules->loadMissing('availability');
         $fitsSchedule = $schedules->contains(function (TherapistSchedule $schedule) use ($date, $start, $end): bool {
             if (Carbon::parse($schedule->schedule_date)->toDateString() !== $date) {
                 return false;
             }
 
-            $scheduleStart = Carbon::parse($date.' '.$schedule->start_time);
-            $scheduleEnd = Carbon::parse($date.' '.$schedule->end_time);
+            $scheduleStart = Carbon::parse($date.' '.($schedule->availability?->start_time ?? $schedule->start_time));
+            $scheduleEnd = Carbon::parse($date.' '.($schedule->availability?->end_time ?? $schedule->end_time));
 
             return $scheduleStart->lte($start) && $scheduleEnd->gte($end);
         });

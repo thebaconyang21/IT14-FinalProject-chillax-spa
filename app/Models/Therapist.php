@@ -36,7 +36,12 @@ class Therapist extends Model
 
     public function schedules(): HasMany
     {
-        return $this->hasMany(TherapistSchedule::class);
+        return $this->hasMany(TherapistSchedule::class)->with('availability');
+    }
+
+    public function scheduleRequests(): HasMany
+    {
+        return $this->hasMany(TherapistScheduleRequest::class);
     }
 
     public function user(): BelongsTo

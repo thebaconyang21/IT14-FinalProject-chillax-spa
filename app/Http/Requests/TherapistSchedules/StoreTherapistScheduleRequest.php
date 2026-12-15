@@ -16,8 +16,9 @@ class StoreTherapistScheduleRequest extends FormRequest
         return [
             'therapist_id' => ['required', 'integer', 'exists:therapists,id'],
             'schedule_date' => ['required', 'date', 'after_or_equal:today'],
-            'start_time' => ['required', 'date_format:H:i'],
-            'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
+            'shift_type' => ['nullable', 'string', 'in:afternoon,evening'],
+            'start_time' => ['required_without:shift_type', 'nullable', 'date_format:H:i'],
+            'end_time' => ['required_without:shift_type', 'nullable', 'date_format:H:i', 'after:start_time'],
         ];
     }
 }

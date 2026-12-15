@@ -11,6 +11,7 @@ use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\TherapistController;
 use App\Http\Controllers\TherapistPortalController;
 use App\Http\Controllers\TherapistScheduleController;
+use App\Http\Controllers\TherapistScheduleRequestController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
@@ -27,14 +28,22 @@ Route::middleware('auth')->post('/logout', [AuthController::class, 'logout'])->n
 Route::middleware(['auth', 'role:therapist'])->group(function (): void {
     Route::get('/therapist/portal', [TherapistPortalController::class, 'index'])->name('therapist.portal');
     Route::get('/therapist/commissions', [TherapistPortalController::class, 'commissions'])->name('therapist.commissions');
-    Route::post('/therapist/portal/schedules', [TherapistPortalController::class, 'storeSchedule'])
-        ->name('therapist.portal.schedules.store');
     Route::put('/therapist/portal/schedules/{schedule}', [TherapistPortalController::class, 'updateSchedule'])
         ->name('therapist.portal.schedules.update');
     Route::delete('/therapist/portal/schedules/{schedule}', [TherapistPortalController::class, 'destroySchedule'])
         ->name('therapist.portal.schedules.destroy');
     Route::patch('/therapist/portal/availability', [TherapistPortalController::class, 'updateAvailability'])
         ->name('therapist.portal.availability');
+    Route::post('/therapist/portal/schedule-requests', [TherapistScheduleRequestController::class, 'store'])
+        ->name('therapist.portal.schedule-requests.store');
+    Route::delete('/therapist/portal/schedule-requests/{scheduleRequest}', [TherapistScheduleRequestController::class, 'cancel'])
+        ->name('therapist.portal.schedule-requests.cancel');
+    Route::post('/therapist/portal/schedules', [TherapistPortalController::class, 'storeSchedule'])
+        ->name('therapist.portal.schedules.store');
+    Route::patch('/therapist/portal/schedules/{schedule}/availability', [TherapistPortalController::class, 'updateScheduleAvailability'])
+        ->name('therapist.portal.schedules.availability');
+    Route::delete('/therapist/portal/schedules/{schedule}/availability', [TherapistPortalController::class, 'resetScheduleAvailability'])
+        ->name('therapist.portal.schedules.availability.reset');
     Route::patch('/therapist/portal/appointments/{appointment}/status', [TherapistPortalController::class, 'updateStatus'])
         ->name('therapist.portal.appointments.status');
     Route::patch('/therapist/portal/appointments/{appointment}/end-early', [TherapistPortalController::class, 'endEarly'])
@@ -82,6 +91,8 @@ Route::middleware(['auth', 'role:admin'])->group(function (): void {
     Route::post('/therapist-schedules', [TherapistScheduleController::class, 'store'])->name('therapist-schedules.store');
     Route::put('/therapist-schedules/{schedule}', [TherapistScheduleController::class, 'update'])->name('therapist-schedules.update');
     Route::delete('/therapist-schedules/{schedule}', [TherapistScheduleController::class, 'destroy'])->name('therapist-schedules.destroy');
+    Route::patch('/therapist-schedule-requests/{scheduleRequest}/review', [TherapistScheduleRequestController::class, 'review'])
+        ->name('therapist-schedule-requests.review');
     Route::get('/services', [ServiceController::class, 'index'])->name('services');
     Route::post('/services', [ServiceController::class, 'store'])->name('services.store');
     Route::put('/services/{service}', [ServiceController::class, 'update'])->name('services.update');

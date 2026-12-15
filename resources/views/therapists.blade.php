@@ -49,6 +49,44 @@
         </button>
     </div>
 
+    <section class="mb-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm" aria-labelledby="schedule-requests-heading">
+        <div class="flex items-center justify-between border-b border-maroon/10 px-5 py-4">
+            <div>
+                <h2 id="schedule-requests-heading" class="text-base font-semibold text-ink">Pending Schedule Requests</h2>
+                <p class="mt-1 text-xs text-ink/55">Approvals update the roster immediately and preserve appointments.</p>
+            </div>
+            <span class="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">{{ $scheduleRequests->count() }} pending</span>
+        </div>
+        <div class="divide-y divide-maroon/5">
+            @forelse ($scheduleRequests as $scheduleRequest)
+                <article class="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div class="min-w-0">
+                        <p class="text-sm font-semibold text-ink">{{ $scheduleRequest->therapist->therapist_name }} · {{ $scheduleRequest->requested_date->format('M j, Y') }}</p>
+                        <p class="mt-1 text-xs text-ink/65">
+                            {{ $scheduleRequest->request_type === 'day_off' ? 'Day off request' : 'Shift change request' }}
+                            @if ($scheduleRequest->requested_shift)
+                                · {{ config("therapist.shifts.{$scheduleRequest->requested_shift}.label") }}
+                            @endif
+                            · {{ $scheduleRequest->reason }}
+                        </p>
+                    </div>
+                    <div class="flex shrink-0 gap-2">
+                        @foreach (['approve' => 'Approve', 'reject' => 'Reject'] as $decision => $label)
+                            <form method="POST" action="{{ route('therapist-schedule-requests.review', $scheduleRequest) }}">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="decision" value="{{ $decision }}">
+                                <button type="submit" class="rounded-lg px-3 py-2 text-xs font-semibold {{ $decision === 'approve' ? 'bg-emerald-700 text-white hover:bg-emerald-800' : 'border border-red-200 text-red-700 hover:bg-red-50' }}">{{ $label }}</button>
+                            </form>
+                        @endforeach
+                    </div>
+                </article>
+            @empty
+                <p class="px-5 py-6 text-sm text-ink/55">No pending schedule requests.</p>
+            @endforelse
+        </div>
+    </section>
+
     <form method="GET" action="{{ route('therapists') }}" class="mb-5 flex flex-col gap-3 rounded-xl border border-maroon/10 bg-white p-4 sm:flex-row sm:items-end sm:justify-between" aria-label="Filter therapists">
         <div class="grid gap-3 sm:grid-cols-2">
             <label>
@@ -223,17 +261,29 @@
                             <input name="schedule_date" id="schedule-date" type="date" min="{{ now()->toDateString() }}" required class="h-10 w-full rounded-lg border border-maroon/15 bg-white px-2 text-sm outline-none focus:border-gold focus:ring-2 focus:ring-gold/25">
                             @error('schedule_date')<span class="mt-1 block text-xs text-red-700">{{ $message }}</span>@enderror
                         </label>
+                        <label class="sm:col-span-2">
+                            <span class="mb-1 block text-xs font-medium text-ink/65">Assigned shift</span>
+                            <select name="shift_type" id="schedule-shift-type" class="h-10 w-full rounded-lg border border-maroon/15 bg-white px-2 text-sm outline-none focus:border-gold focus:ring-2 focus:ring-gold/25">
+                                <option value="afternoon">Afternoon · 11:00 AM–4:00 PM</option>
+                                <option value="evening">Evening · 4:00 PM–11:00 PM</option>
+                                <option id="custom-schedule-option" value="">Custom hours (legacy schedule)</option>
+                            </select>
+                            @error('shift_type')<span class="mt-1 block text-xs text-red-700">{{ $message }}</span>@enderror
+                        </label>
+                    </div>
+                    <div id="custom-schedule-times" class="hidden grid grid-cols-2 gap-3">
                         <label>
                             <span class="mb-1 block text-xs font-medium text-ink/65">Start</span>
-                            <input name="start_time" id="schedule-start-time" type="time" required class="h-10 w-full rounded-lg border border-maroon/15 bg-white px-2 text-sm outline-none focus:border-gold focus:ring-2 focus:ring-gold/25">
+                            <input name="start_time" id="schedule-start-time" type="time" class="h-10 w-full rounded-lg border border-maroon/15 bg-white px-2 text-sm outline-none focus:border-gold focus:ring-2 focus:ring-gold/25">
                             @error('start_time')<span class="mt-1 block text-xs text-red-700">{{ $message }}</span>@enderror
                         </label>
                         <label>
                             <span class="mb-1 block text-xs font-medium text-ink/65">End</span>
-                            <input name="end_time" id="schedule-end-time" type="time" required class="h-10 w-full rounded-lg border border-maroon/15 bg-white px-2 text-sm outline-none focus:border-gold focus:ring-2 focus:ring-gold/25">
+                            <input name="end_time" id="schedule-end-time" type="time" class="h-10 w-full rounded-lg border border-maroon/15 bg-white px-2 text-sm outline-none focus:border-gold focus:ring-2 focus:ring-gold/25">
                             @error('end_time')<span class="mt-1 block text-xs text-red-700">{{ $message }}</span>@enderror
                         </label>
                     </div>
+                    <p class="text-xs text-ink/55">A maximum of four therapists can be assigned to each shift per day.</p>
                     @error('therapist_id')<span class="block text-xs text-red-700">{{ $message }}</span>@enderror
                     <div class="flex justify-end gap-2">
                         <button id="cancel-schedule-edit" type="button" class="hidden rounded-lg border border-maroon/15 px-3 py-2 text-xs font-medium text-ink">Cancel edit</button>
@@ -412,7 +462,7 @@
                 date.textContent = schedule.date;
                 const time = document.createElement('p');
                 time.className = 'mt-1 text-xs text-ink/55';
-                time.textContent = `${schedule.start_label} - ${schedule.end_label}`;
+                time.textContent = `${schedule.shift_label} · ${schedule.start_label} - ${schedule.end_label}`;
                 const actions = document.createElement('div');
                 actions.className = 'mt-3 flex gap-2';
                 const edit = document.createElement('button');
@@ -494,6 +544,11 @@
             document.getElementById('schedule-date').value = schedule?.schedule_date ?? '';
             document.getElementById('schedule-start-time').value = schedule?.start_time?.slice(0, 5) ?? '';
             document.getElementById('schedule-end-time').value = schedule?.end_time?.slice(0, 5) ?? '';
+            const shiftSelect = document.getElementById('schedule-shift-type');
+            const customOption = document.getElementById('custom-schedule-option');
+            customOption.disabled = !schedule?.id || Boolean(schedule?.shift_type);
+            shiftSelect.value = schedule?.shift_type ?? (schedule?.id ? '' : 'afternoon');
+            updateScheduleShiftFields();
             const isEditing = Boolean(schedule?.id);
             document.getElementById('schedule-date').min = isEditing ? '' : @json(now()->toDateString());
             scheduleForm.action = isEditing
@@ -503,6 +558,18 @@
             document.getElementById('schedule-form-title').textContent = isEditing ? 'Edit Schedule' : 'Add Schedule';
             document.getElementById('save-schedule').textContent = isEditing ? 'Save Changes' : 'Add Schedule';
             document.getElementById('cancel-schedule-edit').classList.toggle('hidden', !isEditing);
+        }
+
+        function updateScheduleShiftFields() {
+            const custom = document.getElementById('schedule-shift-type').value === '';
+            const timeFields = document.getElementById('custom-schedule-times');
+            const start = document.getElementById('schedule-start-time');
+            const end = document.getElementById('schedule-end-time');
+            timeFields.classList.toggle('hidden', !custom);
+            start.disabled = !custom;
+            end.disabled = !custom;
+            start.required = custom;
+            end.required = custom;
         }
 
         async function showTherapistDetails(row) {
@@ -555,6 +622,7 @@
         document.getElementById('close-therapist-panel').addEventListener('click', () => setTherapistPanelOpen(false));
         therapistPanelOverlay.addEventListener('click', () => setTherapistPanelOpen(false));
         document.getElementById('cancel-schedule-edit').addEventListener('click', () => openScheduleEditor());
+        document.getElementById('schedule-shift-type').addEventListener('change', updateScheduleShiftFields);
 
         therapistModal.addEventListener('click', (event) => {
             if (event.target === therapistModal) {
@@ -616,7 +684,7 @@
             });
         @endif
 
-        @if ($errors->hasAny(['schedule_date', 'start_time', 'end_time', 'therapist_id']) || (session('error') && old('therapist_id')))
+        @if ($errors->hasAny(['schedule_date', 'start_time', 'end_time', 'therapist_id', 'shift_type']) || (session('error') && old('therapist_id')))
             const failedTherapistId = @json(old('therapist_id'));
             const failedTherapistRow = [...document.querySelectorAll('[data-therapist-row]')]
                 .find((row) => row.dataset.therapistId === String(failedTherapistId));
@@ -626,6 +694,7 @@
                     openScheduleEditor({
                         id: @json(old('therapist_schedule_id')),
                         schedule_date: @json(old('schedule_date')),
+                        shift_type: @json(old('shift_type')),
                         start_time: @json(old('start_time')),
                         end_time: @json(old('end_time')),
                     });

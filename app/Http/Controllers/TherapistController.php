@@ -6,6 +6,7 @@ use App\Http\Requests\Therapists\StoreTherapistRequest;
 use App\Http\Requests\Therapists\UpdateTherapistRequest;
 use App\Models\Commission;
 use App\Models\Therapist;
+use App\Models\TherapistScheduleRequest;
 use App\Models\TherapistSchedule;
 use App\Models\Transaction;
 use App\Models\TransactionDetail;
@@ -56,6 +57,12 @@ class TherapistController extends Controller
         $totalCommission = Commission::query()
             ->whereBetween('commission_date', $commissionDateRange)
             ->sum('commission_amount');
+        $scheduleRequests = TherapistScheduleRequest::query()
+            ->with('therapist:id,therapist_name')
+            ->where('status', 'pending')
+            ->orderBy('requested_date')
+            ->orderBy('id')
+            ->get();
 
         return view('therapists', compact(
             'therapists',
@@ -65,6 +72,7 @@ class TherapistController extends Controller
             'totalTherapists',
             'availableTherapists',
             'totalCommission',
+            'scheduleRequests',
         ));
     }
 
@@ -133,15 +141,23 @@ class TherapistController extends Controller
                 'availability_status' => $therapist->availability_status,
             ],
             'schedules' => $therapist->schedules->map(
-                fn (TherapistSchedule $schedule): array => [
-                    'id' => $schedule->id,
-                    'schedule_date' => $schedule->schedule_date,
-                    'date' => Carbon::parse($schedule->schedule_date)->format('M j, Y'),
-                    'start_time' => $schedule->start_time,
-                    'start_label' => Carbon::parse($schedule->start_time)->format('g:i A'),
-                    'end_time' => $schedule->end_time,
-                    'end_label' => Carbon::parse($schedule->end_time)->format('g:i A'),
-                ]
+                function (TherapistSchedule $schedule): array {
+                    $shift = $schedule->shift_type !== null
+                        ? config("therapist.shifts.{$schedule->shift_type}")
+                        : null;
+
+                    return [
+                        'id' => $schedule->id,
+                        'schedule_date' => $schedule->schedule_date,
+                        'date' => Carbon::parse($schedule->schedule_date)->format('M j, Y'),
+                        'shift_type' => $schedule->shift_type,
+                        'shift_label' => is_array($shift) ? $shift['label'] : 'Custom hours',
+                        'start_time' => $schedule->start_time,
+                        'start_label' => Carbon::parse($schedule->start_time)->format('g:i A'),
+                        'end_time' => $schedule->end_time,
+                        'end_label' => Carbon::parse($schedule->end_time)->format('g:i A'),
+                    ];
+                }
             )->values(),
             'completed_services' => $therapist->transactionDetails->map(
                 fn (TransactionDetail $detail): array => [
