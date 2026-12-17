@@ -184,7 +184,7 @@
                     @forelse ($schedules as $schedule)
                         <tr>
                             <td class="whitespace-nowrap px-5 py-4 font-medium text-ink dark:text-white">{{ \Illuminate\Support\Carbon::parse($schedule->schedule_date)->format('l, M j, Y') }}</td>
-                            <td class="whitespace-nowrap px-5 py-4 text-ink/70 dark:text-slate-300">{{ $schedule->shift_type ? config("therapist.shifts.{$schedule->shift_type}.label") : 'Custom duty' }}</td>
+                            <td class="whitespace-nowrap px-5 py-4 text-ink/70 dark:text-slate-300">{{ $schedule->shiftType?->label ?? ($schedule->shift_type ? config("therapist.shifts.{$schedule->shift_type}.label") : 'Custom duty') }}</td>
                             <td class="whitespace-nowrap px-5 py-4 text-ink/70 dark:text-slate-300">
                                 {{ \Illuminate\Support\Carbon::parse($schedule->effective_start_time)->format('g:i A') }}–{{ \Illuminate\Support\Carbon::parse($schedule->effective_end_time)->format('g:i A') }}
                                 @if ($schedule->availability || $recurringAvailabilities->contains('day_of_week', \Illuminate\Support\Carbon::parse($schedule->schedule_date)->isoWeekday()))
