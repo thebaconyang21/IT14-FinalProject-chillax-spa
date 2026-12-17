@@ -52,7 +52,7 @@
     </header>
 
     <section class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="My therapist dashboard">
-        <article class="rounded-xl border border-maroon/10 bg-white p-4 shadow-sm dark:border-slate-700">
+        <article class="dashboard-card rounded-2xl border border-maroon/10 bg-white p-4 shadow-sm dark:border-slate-700">
             <h2 class="text-xs font-semibold uppercase tracking-wide text-ink/55 dark:text-slate-400">Today&apos;s shift</h2>
             @forelse ($todaySchedules as $todaySchedule)
                 <p class="mt-2 text-sm font-semibold text-ink dark:text-white">{{ $todaySchedule->shiftType?->label ?? 'Custom shift' }}</p>
@@ -61,12 +61,12 @@
                 <p class="mt-2 text-sm font-semibold text-ink dark:text-white">No shift assigned</p>
             @endforelse
         </article>
-        <article class="rounded-xl border border-maroon/10 bg-white p-4 shadow-sm dark:border-slate-700">
+        <article class="dashboard-card rounded-2xl border border-maroon/10 bg-white p-4 shadow-sm dark:border-slate-700">
             <h2 class="text-xs font-semibold uppercase tracking-wide text-ink/55 dark:text-slate-400">Current status</h2>
             <p class="mt-2 text-lg font-semibold {{ $statusStyles[$currentStatus] }}">{{ $statusLabels[$currentStatus] }}</p>
             <p class="mt-1 text-xs text-ink/55 dark:text-slate-400">Based on your duty status and today&apos;s availability.</p>
         </article>
-        <article class="rounded-xl border border-maroon/10 bg-white p-4 shadow-sm dark:border-slate-700">
+        <article class="dashboard-card rounded-2xl border border-maroon/10 bg-white p-4 shadow-sm dark:border-slate-700">
             <h2 class="text-xs font-semibold uppercase tracking-wide text-ink/55 dark:text-slate-400">Next appointment</h2>
             @if ($upcomingAppointments->isNotEmpty())
                 @php
@@ -78,7 +78,7 @@
                 <p class="mt-2 text-sm font-semibold text-ink dark:text-white">No upcoming appointments</p>
             @endif
         </article>
-        <article class="rounded-xl border border-maroon/10 bg-white p-4 shadow-sm dark:border-slate-700">
+        <article class="dashboard-card rounded-2xl border border-maroon/10 bg-white p-4 shadow-sm dark:border-slate-700">
             <h2 class="text-xs font-semibold uppercase tracking-wide text-ink/55 dark:text-slate-400">My requests</h2>
             <p class="mt-2 text-lg font-semibold text-ink dark:text-white">{{ $requestSummary->get('pending', 0) }} pending</p>
             <p class="mt-1 text-xs text-ink/65 dark:text-slate-300">{{ $requestSummary->get('approved', 0) }} approved · {{ $requestSummary->get('rejected', 0) }} rejected · {{ $requestSummary->get('cancelled', 0) }} cancelled</p>
@@ -86,7 +86,7 @@
         <a href="{{ route('therapist.portal', ['view' => 'week', 'date' => $today]) }}" class="flex min-h-11 items-center justify-center rounded-lg border border-maroon/15 bg-cream/50 px-4 py-2 text-sm font-semibold text-maroon hover:bg-gold/15 dark:border-slate-600 dark:text-gold dark:hover:bg-slate-700 sm:col-span-2 xl:col-span-4">View weekly overview</a>
     </section>
 
-    <section class="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-maroon/10 bg-white p-5 shadow-sm dark:border-slate-700" aria-labelledby="duty-status-heading">
+    <section class="dashboard-card mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-maroon/10 bg-white p-5 shadow-sm dark:border-slate-700" aria-labelledby="duty-status-heading">
         <div>
             <h2 id="duty-status-heading" class="font-semibold text-ink dark:text-white">Duty Status</h2>
             <p class="mt-1 text-sm text-ink/60 dark:text-slate-300">
@@ -111,7 +111,7 @@
         @endif
     </section>
 
-    <section class="mb-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700" aria-labelledby="therapist-schedule-heading">
+    <section class="dashboard-card mb-6 overflow-hidden rounded-2xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700" aria-labelledby="therapist-schedule-heading">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-maroon/10 px-5 py-4 dark:border-slate-700">
             <div>
                 <h2 id="therapist-schedule-heading" class="text-base font-semibold text-ink dark:text-white">{{ $view === 'week' ? 'My Weekly Duty Schedule' : ($view === 'day' ? 'My Daily Schedule' : 'My Monthly Schedule') }}</h2>
@@ -329,7 +329,7 @@
         @endif
     </section>
 
-    <section class="mb-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700" aria-labelledby="recurring-availability-heading">
+    <section class="dashboard-card mb-6 overflow-hidden rounded-2xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700" aria-labelledby="recurring-availability-heading">
         <div class="border-b border-maroon/10 px-5 py-4 dark:border-slate-700">
             <h2 id="recurring-availability-heading" class="text-base font-semibold text-ink dark:text-white">Weekly Availability</h2>
             <p class="mt-1 text-xs text-ink/55 dark:text-slate-400">Set one repeating availability window per weekday. Dated hours take precedence over these weekly hours.</p>
@@ -367,7 +367,7 @@
         </div>
     </section>
 
-    <section class="mb-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700" aria-labelledby="upcoming-appointments-heading">
+    <section class="dashboard-card mb-6 overflow-hidden rounded-2xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700" aria-labelledby="upcoming-appointments-heading">
         <div class="border-b border-maroon/10 px-5 py-4 dark:border-slate-700">
             <h2 id="upcoming-appointments-heading" class="text-base font-semibold text-ink dark:text-white">Upcoming Appointments</h2>
             <p class="mt-1 text-xs text-ink/55 dark:text-slate-400">Your next 30 days of assigned appointments.</p>
@@ -398,7 +398,7 @@
         </div>
     </section>
 
-    <section class="mb-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700" aria-labelledby="schedule-request-heading">
+    <section class="dashboard-card mb-6 overflow-hidden rounded-2xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700" aria-labelledby="schedule-request-heading">
         <div class="border-b border-maroon/10 px-5 py-4 dark:border-slate-700">
             <h2 id="schedule-request-heading" class="text-base font-semibold text-ink dark:text-white">Schedule Change Requests</h2>
             <p class="mt-1 text-xs text-ink/55 dark:text-slate-400">Request a day off, shift change, or different available hours. Changes take effect after administrator approval.</p>
@@ -474,7 +474,7 @@
         </div>
     </section>
 
-    <section class="overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700" aria-labelledby="therapist-sessions-heading">
+    <section class="dashboard-card overflow-hidden rounded-2xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700" aria-labelledby="therapist-sessions-heading">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-maroon/10 px-5 py-4 dark:border-slate-700">
             <div>
                 <h2 id="therapist-sessions-heading" class="text-base font-semibold text-ink dark:text-white">My Daily Session Queue</h2>
@@ -559,7 +559,7 @@
             </table>
         </div>
     </section>
-    <section class="mt-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700" aria-labelledby="appointment-history-heading">
+    <section class="dashboard-card mt-6 overflow-hidden rounded-2xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700" aria-labelledby="appointment-history-heading">
         <div class="border-b border-maroon/10 px-5 py-4 dark:border-slate-700">
             <h2 id="appointment-history-heading" class="text-base font-semibold text-ink dark:text-white">Completed Appointment History</h2>
             <p class="mt-1 text-xs text-ink/55 dark:text-slate-400">Your recently completed sessions.</p>
