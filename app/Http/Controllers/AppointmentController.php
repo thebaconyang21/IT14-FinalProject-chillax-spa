@@ -60,17 +60,17 @@ class AppointmentController extends Controller
             ->withQueryString();
 
         $upcomingReminder = Appointment::query()
-            ->where('appointment_date', today()->toDateString())
+            ->where('appointment_date', $now->toDateString())
             ->whereIn('appointment_status', ['pending', 'confirmed'])
-            ->where('appointment_time', '>', now()->format('H:i:s'))
+            ->where('appointment_time', '>', $now->format('H:i:s'))
             ->with(['customer', 'service', 'therapist'])
             ->orderBy('appointment_time')
             ->first();
         $minutesUntilReminder = null;
 
         if ($upcomingReminder !== null) {
-            $reminderTime = Carbon::parse(today()->toDateString().' '.$upcomingReminder->appointment_time);
-            $minutesUntilReminder = max(0, (int) ceil(($reminderTime->timestamp - now()->timestamp) / 60));
+            $reminderTime = Carbon::parse($now->toDateString().' '.$upcomingReminder->appointment_time, 'Asia/Manila');
+            $minutesUntilReminder = max(0, (int) ceil(($reminderTime->timestamp - $now->timestamp) / 60));
         }
 
         $customers = Customer::query()->orderBy('customer_name')->get(['id', 'customer_name', 'contact_number']);
@@ -615,7 +615,7 @@ class AppointmentController extends Controller
         $start = Carbon::parse($date.' '.$time);
         $end = $this->scheduler->endTime($service, $date, $time);
 
-        if ($start->lt(now())) {
+        if (Carbon::parse($date.' '.$time, 'Asia/Manila')->lt(Carbon::now('Asia/Manila'))) {
             throw ValidationException::withMessages([
                 'appointment_time' => 'The appointment date and time cannot be in the past.',
             ]);
@@ -643,6 +643,13 @@ class AppointmentController extends Controller
         if ($price === null) {
             throw ValidationException::withMessages([
                 'service_id' => "{$service->service_name} is not offered at this time.",
+            ]);
+        }
+
+        if ($date === Carbon::now('Asia/Manila')->toDateString()
+            && in_array($therapist->availability_status, ['off_duty', 'in_service'], true)) {
+            throw ValidationException::withMessages([
+                'therapist_id' => 'This therapist is not available at the selected date and time.',
             ]);
         }
 

@@ -20,7 +20,7 @@ class AppointmentManagementTest extends TestCase
 
     public function test_appointment_page_filters_real_records_and_displays_the_upcoming_reminder(): void
     {
-        $this->travelTo('2026-11-27 10:30:00');
+        $this->travelTo(Carbon::parse('2026-11-27 10:30:00', 'Asia/Manila'));
         $cashier = User::factory()->create(['role' => 'cashier']);
         $maria = Customer::create(['customer_name' => 'Maria Santos', 'contact_number' => '09171234567']);
         $otherCustomer = Customer::create(['customer_name' => 'John Rivera', 'contact_number' => '09175550142']);
@@ -66,7 +66,7 @@ class AppointmentManagementTest extends TestCase
 
     public function test_appointment_page_uses_today_by_default_and_labels_other_dates(): void
     {
-        $this->travelTo('2026-11-27 08:00:00');
+        $this->travelTo(Carbon::parse('2026-11-27 08:00:00', 'Asia/Manila'));
         $cashier = User::factory()->create(['role' => 'cashier']);
 
         $this->actingAs($cashier)->get(route('appointments'))
@@ -214,7 +214,7 @@ class AppointmentManagementTest extends TestCase
 
     public function test_cashier_can_create_and_update_an_appointment_with_recalculated_price(): void
     {
-        $this->travelTo('2026-11-27 09:00:00');
+        $this->travelTo(Carbon::parse('2026-11-27 09:00:00', 'Asia/Manila'));
         $cashier = User::factory()->create(['role' => 'cashier']);
         $service = $this->createService();
         $therapist = $this->createTherapist();
@@ -271,7 +271,7 @@ class AppointmentManagementTest extends TestCase
 
     public function test_updating_appointment_addons_replaces_the_pivot_selection_including_empty_selection(): void
     {
-        $this->travelTo('2026-11-27 09:00:00');
+        $this->travelTo(Carbon::parse('2026-11-27 09:00:00', 'Asia/Manila'));
         $cashier = User::factory()->create(['role' => 'cashier']);
         $customer = Customer::create(['customer_name' => 'Appointment Add-ons Customer']);
         $service = $this->createService();
@@ -340,7 +340,7 @@ class AppointmentManagementTest extends TestCase
 
     public function test_booking_keeps_the_happy_hour_price_locked_after_service_prices_change(): void
     {
-        $this->travelTo('2026-11-27 09:00:00');
+        $this->travelTo(Carbon::parse('2026-11-27 09:00:00', 'Asia/Manila'));
         $cashier = User::factory()->create(['role' => 'cashier']);
         $customer = Customer::create(['customer_name' => 'Price Lock Customer']);
         $service = $this->createService(happyHourPrice: 300, regularPrice: 350);
@@ -373,7 +373,7 @@ class AppointmentManagementTest extends TestCase
 
     public function test_booking_rejects_past_times_and_times_outside_spa_hours(): void
     {
-        $this->travelTo('2026-11-27 10:30:00');
+        $this->travelTo(Carbon::parse('2026-11-27 10:30:00', 'Asia/Manila'));
         $cashier = User::factory()->create(['role' => 'cashier']);
         $customer = Customer::create(['customer_name' => 'Booking Customer']);
         $service = $this->createService(duration: 90);
@@ -416,9 +416,32 @@ class AppointmentManagementTest extends TestCase
         $this->assertDatabaseCount('appointments', 0);
     }
 
+    public function test_advance_booking_rejects_a_past_manila_time_when_server_timezone_is_utc(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-27 03:00:00', 'UTC'));
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Past Manila Time Customer']);
+        $service = $this->createService();
+        $therapist = $this->createTherapist();
+        $this->createSchedule($therapist, '2026-11-27');
+
+        $this->actingAs($cashier)->from(route('appointments'))->post(route('appointments.store'), [
+            'customer_id' => $customer->id,
+            'service_id' => $service->id,
+            'therapist_id' => $therapist->id,
+            'appointment_date' => '2026-11-27',
+            'appointment_time' => '10:30',
+        ])->assertRedirect(route('appointments'))
+            ->assertSessionHasErrors([
+                'appointment_time' => 'The appointment date and time cannot be in the past.',
+            ]);
+
+        $this->assertDatabaseCount('appointments', 0);
+    }
+
     public function test_new_customer_contact_validation_uses_the_friendly_ph_mobile_message(): void
     {
-        $this->travelTo('2026-11-27 09:00:00');
+        $this->travelTo(Carbon::parse('2026-11-27 09:00:00', 'Asia/Manila'));
         $cashier = User::factory()->create(['role' => 'cashier']);
         $service = $this->createService();
         $therapist = $this->createTherapist();
@@ -441,7 +464,7 @@ class AppointmentManagementTest extends TestCase
 
     public function test_appointment_update_is_rejected_after_the_status_is_arrived(): void
     {
-        $this->travelTo('2026-11-27 09:00:00');
+        $this->travelTo(Carbon::parse('2026-11-27 09:00:00', 'Asia/Manila'));
         $cashier = User::factory()->create(['role' => 'cashier']);
         $customer = Customer::create(['customer_name' => 'Arrived Customer']);
         $service = $this->createService();
@@ -475,7 +498,7 @@ class AppointmentManagementTest extends TestCase
 
     public function test_booking_rolls_back_a_new_customer_when_service_is_not_offered(): void
     {
-        $this->travelTo('2026-11-27 09:00:00');
+        $this->travelTo(Carbon::parse('2026-11-27 09:00:00', 'Asia/Manila'));
         $cashier = User::factory()->create(['role' => 'cashier']);
         $service = $this->createService(happyHourPrice: null);
         $therapist = $this->createTherapist();
@@ -498,7 +521,7 @@ class AppointmentManagementTest extends TestCase
 
     public function test_cancelled_appointment_slot_is_available_for_a_walk_in_customer(): void
     {
-        $this->travelTo('2026-11-27 09:00:00');
+        $this->travelTo(Carbon::parse('2026-11-27 09:00:00', 'Asia/Manila'));
         $cashier = User::factory()->create(['role' => 'cashier']);
         $customer = Customer::create(['customer_name' => 'Existing Customer']);
         $service = $this->createService();
@@ -538,7 +561,7 @@ class AppointmentManagementTest extends TestCase
 
     public function test_back_to_back_appointments_for_the_same_therapist_are_allowed(): void
     {
-        $this->travelTo('2026-11-27 09:00:00');
+        $this->travelTo(Carbon::parse('2026-11-27 09:00:00', 'Asia/Manila'));
         $cashier = User::factory()->create(['role' => 'cashier']);
         $customer = Customer::create(['customer_name' => 'Back-to-Back Customer']);
         $service = $this->createService(duration: 60);
@@ -580,9 +603,40 @@ class AppointmentManagementTest extends TestCase
         ]);
     }
 
+    public function test_booking_rechecks_the_slot_after_a_cashier_loaded_availability(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-27 09:00:00', 'Asia/Manila'));
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Concurrent Booking Customer']);
+        $service = $this->createService();
+        $therapist = $this->createTherapist();
+        $this->createSchedule($therapist, '2026-11-27');
+
+        $this->actingAs($cashier)->getJson(route('appointments.available-therapists', [
+            'service_id' => $service->id,
+            'appointment_date' => '2026-11-27',
+            'appointment_time' => '11:00',
+        ]))->assertOk()
+            ->assertJsonFragment(['id' => $therapist->id]);
+
+        $this->createAppointment($customer, $therapist, $service, $cashier, '2026-11-27', '11:00:00', 'pending');
+
+        $this->actingAs($cashier)->from(route('appointments'))->post(route('appointments.store'), [
+            'new_customer_name' => 'Stale Availability Customer',
+            'service_id' => $service->id,
+            'therapist_id' => $therapist->id,
+            'appointment_date' => '2026-11-27',
+            'appointment_time' => '11:00',
+        ])->assertRedirect(route('appointments'))
+            ->assertSessionHasErrors('therapist_id');
+
+        $this->assertDatabaseCount('appointments', 1);
+        $this->assertDatabaseMissing('customers', ['customer_name' => 'Stale Availability Customer']);
+    }
+
     public function test_booking_is_rejected_when_the_service_duration_exceeds_the_therapist_schedule(): void
     {
-        $this->travelTo('2026-11-27 09:00:00');
+        $this->travelTo(Carbon::parse('2026-11-27 09:00:00', 'Asia/Manila'));
         $cashier = User::factory()->create(['role' => 'cashier']);
         $customer = Customer::create(['customer_name' => 'Outside Shift Customer']);
         $service = $this->createService(duration: 60);
@@ -610,7 +664,7 @@ class AppointmentManagementTest extends TestCase
 
     public function test_appointment_edit_is_rejected_when_it_overlaps_another_appointment(): void
     {
-        $this->travelTo('2026-11-27 09:00:00');
+        $this->travelTo(Carbon::parse('2026-11-27 09:00:00', 'Asia/Manila'));
         $cashier = User::factory()->create(['role' => 'cashier']);
         $customer = Customer::create(['customer_name' => 'Edit Conflict Customer']);
         $service = $this->createService();
@@ -731,7 +785,7 @@ class AppointmentManagementTest extends TestCase
 
     public function test_available_therapists_endpoint_returns_scheduler_results(): void
     {
-        $this->travelTo('2026-11-27 09:00:00');
+        $this->travelTo(Carbon::parse('2026-11-27 09:00:00', 'Asia/Manila'));
         $cashier = User::factory()->create(['role' => 'cashier']);
         $service = $this->createService();
         $therapist = $this->createTherapist();
@@ -743,6 +797,46 @@ class AppointmentManagementTest extends TestCase
             'appointment_time' => '11:00',
         ]))->assertOk()
             ->assertExactJson([['id' => $therapist->id, 'name' => $therapist->therapist_name]]);
+    }
+
+    public function test_same_day_advance_booking_availability_excludes_off_duty_and_in_service_therapists(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-27 12:00:00', 'Asia/Manila'));
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $service = $this->createService();
+        $available = $this->createTherapist(['therapist_name' => 'Available Therapist']);
+        $offDuty = $this->createTherapist([
+            'therapist_name' => 'Off Duty Therapist',
+            'availability_status' => 'off_duty',
+        ]);
+        $inService = $this->createTherapist([
+            'therapist_name' => 'In Service Therapist',
+            'availability_status' => 'in_service',
+        ]);
+        foreach ([$available, $offDuty, $inService] as $therapist) {
+            $this->createSchedule($therapist, '2026-11-27');
+        }
+
+        $this->actingAs($cashier)->getJson(route('appointments.available-therapists', [
+            'service_id' => $service->id,
+            'appointment_date' => '2026-11-27',
+            'appointment_time' => '13:00',
+        ]))->assertOk()
+            ->assertExactJson([['id' => $available->id, 'name' => $available->therapist_name]]);
+
+        foreach ([$offDuty, $inService] as $therapist) {
+            $this->actingAs($cashier)->from(route('appointments'))->post(route('appointments.store'), [
+                'new_customer_name' => 'Unavailable Customer',
+                'service_id' => $service->id,
+                'therapist_id' => $therapist->id,
+                'appointment_date' => '2026-11-27',
+                'appointment_time' => '13:00',
+            ])->assertRedirect(route('appointments'))
+                ->assertSessionHasErrors('therapist_id');
+        }
+
+        $this->assertDatabaseCount('appointments', 0);
+        $this->assertDatabaseMissing('customers', ['customer_name' => 'Unavailable Customer']);
     }
 
     public function test_available_therapists_endpoint_rejects_slots_before_opening(): void
@@ -781,7 +875,7 @@ class AppointmentManagementTest extends TestCase
 
     public function test_therapist_availability_checker_returns_booked_free_and_unavailable_statuses(): void
     {
-        $this->travelTo('2026-11-27 09:00:00');
+        $this->travelTo(Carbon::parse('2026-11-27 09:00:00', 'Asia/Manila'));
         $cashier = User::factory()->create(['role' => 'cashier']);
         $customer = Customer::create(['customer_name' => 'Availability Customer']);
         $service = $this->createService();
@@ -821,7 +915,7 @@ class AppointmentManagementTest extends TestCase
 
     public function test_advance_appointments_default_to_advance_and_store_unique_addons(): void
     {
-        $this->travelTo('2026-11-27 09:00:00');
+        $this->travelTo(Carbon::parse('2026-11-27 09:00:00', 'Asia/Manila'));
         $cashier = User::factory()->create(['role' => 'cashier']);
         $customer = Customer::create(['customer_name' => 'Advance Customer']);
         $service = $this->createService();
