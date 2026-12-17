@@ -78,6 +78,26 @@
         </form>
     </section>
 
+    <section class="mb-6 overflow-hidden rounded-xl border border-amber-300 bg-amber-50 shadow-sm" aria-labelledby="schedule-conflicts-heading">
+        <div class="border-b border-amber-200 px-5 py-4">
+            <h2 id="schedule-conflicts-heading" class="text-base font-semibold text-amber-950">Appointment conflicts</h2>
+            <p class="mt-1 text-xs text-amber-900/80">Publishing is blocked while a shift would leave an active appointment without published, available coverage. Review and explicitly update the appointment, then retry.</p>
+        </div>
+        <div class="divide-y divide-amber-200">
+            @forelse ($scheduleConflicts as $conflict)
+                <article class="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <p class="text-sm font-semibold text-ink">{{ $conflict['schedule']->therapist->therapist_name }} · {{ \Illuminate\Support\Carbon::parse($conflict['schedule']->schedule_date)->format('M j, Y') }} · {{ \Illuminate\Support\Carbon::parse($conflict['schedule']->start_time)->format('g:i A') }}–{{ \Illuminate\Support\Carbon::parse($conflict['schedule']->end_time)->format('g:i A') }}{{ $conflict['schedule']->published_at ? '' : ' · Draft' }}</p>
+                        <p class="mt-1 text-xs text-ink/70">{{ $conflict['appointment']->customer->customer_name }} · {{ $conflict['appointment']->service->service_name }} · {{ \Illuminate\Support\Carbon::parse($conflict['appointment']->appointment_time)->format('g:i A') }} · {{ ucfirst(str_replace('_', ' ', $conflict['appointment']->appointment_status)) }}</p>
+                    </div>
+                    <a href="{{ route('appointments', ['date' => $conflict['appointment']->appointment_date, 'highlight' => $conflict['appointment']->id]) }}" class="inline-flex min-h-9 items-center justify-center rounded-lg border border-amber-500 px-3 py-2 text-xs font-semibold text-amber-950 hover:bg-amber-100">Review appointment</a>
+                </article>
+            @empty
+                <p class="px-5 py-5 text-sm text-amber-950/70">No upcoming appointment conflicts.</p>
+            @endforelse
+        </div>
+    </section>
+
     <section class="mb-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm" aria-labelledby="schedule-requests-heading">
         <div class="flex items-center justify-between border-b border-maroon/10 px-5 py-4">
             <div>
