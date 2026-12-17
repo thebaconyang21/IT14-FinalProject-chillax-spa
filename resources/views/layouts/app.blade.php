@@ -54,6 +54,7 @@
                         ['label' => 'Customer Management', 'icon' => 'users', 'route' => 'customers'],
                         ['label' => 'Service Management', 'icon' => 'spa', 'route' => 'services', 'admin_only' => true],
                         ['label' => 'Therapist & Commission', 'icon' => 'person', 'route' => 'therapists', 'admin_only' => true],
+                        ['label' => 'Schedule Calendar', 'icon' => 'calendar', 'route' => 'therapist-schedule-calendar', 'skeleton' => 'therapist-calendar', 'admin_only' => true],
                         ['label' => 'Point of Sale (POS)', 'icon' => 'cart', 'route' => 'pos'],
                         ['label' => 'Transaction History', 'icon' => 'receipt', 'route' => 'transactions'],
                         ['label' => 'Reports', 'icon' => 'chart', 'route' => 'reports', 'admin_only' => true],
@@ -156,7 +157,7 @@
     </div>
 
     <div id="sidebar-skeleton-templates" hidden aria-hidden="true">
-        @foreach (['dashboard', 'appointments', 'customers', 'services', 'therapists', 'pos', 'transactions', 'reports', 'users', 'therapist-portal', 'therapist-commissions'] as $skeleton)
+        @foreach (['dashboard', 'appointments', 'customers', 'services', 'therapists', 'therapist-calendar', 'pos', 'transactions', 'reports', 'users', 'therapist-portal', 'therapist-commissions'] as $skeleton)
             <template id="sidebar-skeleton-{{ $skeleton }}">@include('components.skeletons.'.$skeleton)</template>
         @endforeach
     </div>

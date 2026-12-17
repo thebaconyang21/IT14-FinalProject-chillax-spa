@@ -109,6 +109,14 @@ class TherapistPortalController extends Controller
         $appointmentsByDate = $calendarAppointments->groupBy(
             fn (Appointment $appointment): string => Carbon::parse($appointment->appointment_date)->toDateString(),
         );
+        $calendarAppointments->each(function (Appointment $appointment): void {
+            $date = Carbon::parse($appointment->appointment_date)->toDateString();
+            $start = Carbon::parse($date.' '.$appointment->appointment_time, 'Asia/Manila');
+            $end = $appointment->actual_ended_at?->copy()->timezone('Asia/Manila')
+                ?? $start->copy()->addMinutes((int) $appointment->service->duration);
+            $appointment->setAttribute('calendar_start_time', $start->format('H:i:s'));
+            $appointment->setAttribute('calendar_end_time', $end->format('H:i:s'));
+        });
         $appointments = $appointmentsByDate->get($queueDate, collect());
         $appointmentHistory = $therapist->appointments()
             ->whereDate('appointment_date', '<=', $today)
