@@ -2,8 +2,9 @@
 
 namespace App\Services;
 
-use App\Models\TherapistSchedule;
+use App\Models\ShiftType;
 use App\Models\TherapistRecurringAvailability;
+use App\Models\TherapistSchedule;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
@@ -12,6 +13,16 @@ class TherapistShiftRoster
     /** @return array{label: string, start_time: string, end_time: string}|null */
     public function shift(string $type): ?array
     {
+        $record = ShiftType::query()->where('code', $type)->first();
+        if ($record !== null) {
+            return [
+                'label' => $record->label,
+                'start_time' => substr($record->start_time, 0, 5),
+                'end_time' => substr($record->end_time, 0, 5),
+                'therapist_limit' => $record->therapist_limit,
+            ];
+        }
+
         $shift = config("therapist.shifts.{$type}");
 
         return is_array($shift) ? $shift : null;
@@ -30,7 +41,10 @@ class TherapistShiftRoster
             ->get()
             ->count();
 
-        return $assignedCount < (int) config('therapist.therapists_per_shift', 4);
+        $limit = ShiftType::query()->where('code', $type)->value('therapist_limit')
+            ?? config('therapist.therapists_per_shift', 4);
+
+        return $assignedCount < (int) $limit;
     }
 
     public function therapistAlreadyAssigned(

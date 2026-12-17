@@ -4,10 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\TherapistSchedules\StoreTherapistScheduleRequest;
 use App\Http\Requests\TherapistSchedules\UpdateTherapistScheduleRequest;
+use App\Models\ShiftType;
 use App\Models\Therapist;
 use App\Models\TherapistSchedule;
-use App\Services\TherapistScheduleOverlap;
 use App\Services\TherapistScheduleBookingGuard;
+use App\Services\TherapistScheduleOverlap;
 use App\Services\TherapistShiftRoster;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,8 @@ class TherapistScheduleController extends Controller
         $validated['shift_type'] = $shiftType;
         $validated['start_time'] = ($shift['start_time'] ?? $validated['start_time']).':00';
         $validated['end_time'] = ($shift['end_time'] ?? $validated['end_time']).':00';
+        $validated['published_at'] = ($validated['publish'] ?? true) ? now() : null;
+        unset($validated['publish']);
 
         $result = DB::transaction(function () use ($validated, $scheduleOverlap, $shiftRoster): ?string {
             $therapist = Therapist::query()
@@ -43,6 +46,7 @@ class TherapistScheduleController extends Controller
             }
 
             if ($validated['shift_type'] !== null) {
+                ShiftType::query()->where('code', $validated['shift_type'])->lockForUpdate()->first();
                 if (! $shiftRoster->hasRoom($validated['schedule_date'], $validated['shift_type'])) {
                     return 'capacity';
                 }
@@ -90,8 +94,10 @@ class TherapistScheduleController extends Controller
         $validated['shift_type'] = $shiftType;
         $validated['start_time'] = ($shift['start_time'] ?? $validated['start_time']).':00';
         $validated['end_time'] = ($shift['end_time'] ?? $validated['end_time']).':00';
+        $publish = (bool) ($validated['publish'] ?? ($schedule->published_at !== null));
+        unset($validated['publish']);
 
-        $result = DB::transaction(function () use ($validated, $schedule, $scheduleOverlap, $bookingGuard, $shiftRoster): ?string {
+        $result = DB::transaction(function () use ($validated, $schedule, $scheduleOverlap, $bookingGuard, $shiftRoster, $publish): ?string {
             $lockedSchedule = TherapistSchedule::query()
                 ->lockForUpdate()
                 ->findOrFail($schedule->getKey());
@@ -124,6 +130,7 @@ class TherapistScheduleController extends Controller
             }
 
             if ($validated['shift_type'] !== null) {
+                ShiftType::query()->where('code', $validated['shift_type'])->lockForUpdate()->first();
                 if (! $shiftRoster->hasRoom(
                     $validated['schedule_date'],
                     $validated['shift_type'],
@@ -158,6 +165,7 @@ class TherapistScheduleController extends Controller
                 return 'overlap';
             }
 
+            $validated['published_at'] = $publish ? ($lockedSchedule->published_at ?? now()) : null;
             $lockedSchedule->update($validated);
 
             return null;
@@ -170,11 +178,50 @@ class TherapistScheduleController extends Controller
         return redirect()->route('therapists')->with('success', 'Schedule updated successfully.');
     }
 
+    public function publish(
+        TherapistSchedule $schedule,
+        TherapistScheduleOverlap $scheduleOverlap,
+        TherapistScheduleBookingGuard $bookingGuard,
+        TherapistShiftRoster $shiftRoster,
+    ): RedirectResponse {
+        $result = DB::transaction(function () use ($schedule, $scheduleOverlap, $bookingGuard, $shiftRoster): ?string {
+            $lockedSchedule = TherapistSchedule::query()->lockForUpdate()->findOrFail($schedule->getKey());
+            if ($lockedSchedule->published_at !== null) {
+                return null;
+            }
+            $therapist = Therapist::query()->whereKey($lockedSchedule->therapist_id)->lockForUpdate()->firstOrFail();
+            abort_unless($therapist->is_active, 422, 'Inactive therapists cannot be published on the roster.');
+            if ($lockedSchedule->shift_type !== null) {
+                ShiftType::query()->where('code', $lockedSchedule->shift_type)->lockForUpdate()->first();
+                if (! $shiftRoster->hasRoom($lockedSchedule->schedule_date, $lockedSchedule->shift_type, (int) $lockedSchedule->id)) {
+                    return 'capacity';
+                }
+            }
+            if ($scheduleOverlap->exists((int) $therapist->id, $lockedSchedule->schedule_date, $lockedSchedule->start_time, $lockedSchedule->end_time, (int) $lockedSchedule->id)) {
+                return 'overlap';
+            }
+            if ($bookingGuard->wouldInvalidateAppointments($lockedSchedule, [
+                'therapist_id' => $lockedSchedule->therapist_id,
+                'schedule_date' => $lockedSchedule->schedule_date,
+                'start_time' => $lockedSchedule->start_time,
+                'end_time' => $lockedSchedule->end_time,
+            ])) {
+                return 'appointments';
+            }
+            $lockedSchedule->update(['published_at' => now()]);
+
+            return null;
+        });
+
+        return $result === null
+            ? redirect()->route('therapists')->with('success', 'Schedule published successfully.')
+            : back()->with('error', $this->scheduleError($result));
+    }
+
     public function destroy(
         TherapistSchedule $schedule,
         TherapistScheduleBookingGuard $bookingGuard,
-    ): RedirectResponse
-    {
+    ): RedirectResponse {
         $canDelete = DB::transaction(function () use ($schedule, $bookingGuard): bool {
             $lockedSchedule = TherapistSchedule::query()
                 ->lockForUpdate()

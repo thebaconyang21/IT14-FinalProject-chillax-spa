@@ -98,8 +98,8 @@ class AppointmentScheduler
     private function fitsSchedule(Therapist $therapist, string $date, Carbon $start, Carbon $end): bool
     {
         $schedules = $therapist->relationLoaded('schedules')
-            ? $therapist->schedules
-            : $therapist->schedules()->whereDate('schedule_date', $date)->get();
+            ? $therapist->schedules->whereNotNull('published_at')
+            : $therapist->schedules()->whereDate('schedule_date', $date)->whereNotNull('published_at')->get();
         $schedules->loadMissing('availability');
         $dayOfWeek = Carbon::parse($date)->isoWeekday();
         $recurringAvailability = $therapist->relationLoaded('recurringAvailabilities')
