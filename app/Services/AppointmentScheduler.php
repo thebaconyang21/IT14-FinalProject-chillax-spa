@@ -40,7 +40,8 @@ class AppointmentScheduler
         ?int $ignoreAppointmentId = null,
     ): bool {
         $date = Carbon::parse($date)->toDateString();
-        if (! $this->fitsSchedule($therapist, $date, $start, $end)) {
+        if ($this->isBlocked($therapist, $date, $start, $end)
+            || ! $this->fitsSchedule($therapist, $date, $start, $end)) {
             return false;
         }
 
@@ -60,12 +61,38 @@ class AppointmentScheduler
             return 'booked';
         }
 
-        if (! $this->fitsSchedule($therapist, $date, $start, $end)
-            || ($date === now()->toDateString() && $therapist->availability_status === 'off_duty')) {
+        if ($this->isBlocked($therapist, $date, $start, $end)
+            || ! $this->fitsPublishedAvailability($therapist, $date, $start, $end)) {
             return 'unavailable';
         }
 
         return 'free';
+    }
+
+    public function fitsPublishedAvailability(Therapist $therapist, string $date, Carbon $start, Carbon $end): bool
+    {
+        return $this->fitsSchedule($therapist, Carbon::parse($date)->toDateString(), $start, $end);
+    }
+
+    public function hasConflictingAppointment(
+        Therapist $therapist,
+        string $date,
+        Carbon $start,
+        Carbon $end,
+        ?int $ignoreAppointmentId = null,
+    ): bool {
+        return $this->hasAppointmentOverlap(
+            $therapist,
+            Carbon::parse($date)->toDateString(),
+            $start,
+            $end,
+            $ignoreAppointmentId,
+        );
+    }
+
+    public function isBlocked(Therapist $therapist, string $date, Carbon $start, Carbon $end): bool
+    {
+        return false;
     }
 
     private function fitsSchedule(Therapist $therapist, string $date, Carbon $start, Carbon $end): bool
@@ -83,8 +110,10 @@ class AppointmentScheduler
                 return false;
             }
 
-            $scheduleStart = Carbon::parse($date.' '.($schedule->availability?->start_time ?? $recurringAvailability?->start_time ?? $schedule->start_time));
-            $scheduleEnd = Carbon::parse($date.' '.($schedule->availability?->end_time ?? $recurringAvailability?->end_time ?? $schedule->end_time));
+            $availabilityStart = $schedule->availability?->start_time ?? $recurringAvailability?->start_time ?? $schedule->start_time;
+            $availabilityEnd = $schedule->availability?->end_time ?? $recurringAvailability?->end_time ?? $schedule->end_time;
+            $scheduleStart = Carbon::parse($date.' '.max($schedule->start_time, $availabilityStart));
+            $scheduleEnd = Carbon::parse($date.' '.min($schedule->end_time, $availabilityEnd));
 
             return $scheduleStart->lte($start) && $scheduleEnd->gte($end);
         });
