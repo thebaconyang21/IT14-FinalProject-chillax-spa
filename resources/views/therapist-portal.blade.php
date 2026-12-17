@@ -51,6 +51,41 @@
         <p class="mt-1 text-sm text-ink/65 dark:text-slate-300">{{ $therapist->therapist_name }} · Manage your duty shifts and assigned sessions.</p>
     </header>
 
+    <section class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="My therapist dashboard">
+        <article class="rounded-xl border border-maroon/10 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-ink/55 dark:text-slate-400">Today&apos;s shift</h2>
+            @forelse ($todaySchedules as $todaySchedule)
+                <p class="mt-2 text-sm font-semibold text-ink dark:text-white">{{ $todaySchedule->shiftType?->label ?? 'Custom shift' }}</p>
+                <p class="mt-1 text-xs text-ink/65 dark:text-slate-300">{{ \Illuminate\Support\Carbon::parse($todaySchedule->effective_start_time)->format('g:i A') }}–{{ \Illuminate\Support\Carbon::parse($todaySchedule->effective_end_time)->format('g:i A') }}</p>
+            @empty
+                <p class="mt-2 text-sm font-semibold text-ink dark:text-white">No shift assigned</p>
+            @endforelse
+        </article>
+        <article class="rounded-xl border border-maroon/10 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-ink/55 dark:text-slate-400">Current status</h2>
+            <p class="mt-2 text-lg font-semibold {{ $statusStyles[$currentStatus] }}">{{ $statusLabels[$currentStatus] }}</p>
+            <p class="mt-1 text-xs text-ink/55 dark:text-slate-400">Based on your duty status and today&apos;s availability.</p>
+        </article>
+        <article class="rounded-xl border border-maroon/10 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-ink/55 dark:text-slate-400">Next appointment</h2>
+            @if ($upcomingAppointments->isNotEmpty())
+                @php
+                    $nextAppointment = $upcomingAppointments->first();
+                @endphp
+                <p class="mt-2 truncate text-sm font-semibold text-ink dark:text-white">{{ $nextAppointment->customer->customer_name }}</p>
+                <p class="mt-1 text-xs text-ink/65 dark:text-slate-300">{{ \Illuminate\Support\Carbon::parse($nextAppointment->appointment_date)->format('M j') }} · {{ \Illuminate\Support\Carbon::parse($nextAppointment->appointment_time)->format('g:i A') }} · {{ $nextAppointment->service->service_name }}</p>
+            @else
+                <p class="mt-2 text-sm font-semibold text-ink dark:text-white">No upcoming appointments</p>
+            @endif
+        </article>
+        <article class="rounded-xl border border-maroon/10 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-ink/55 dark:text-slate-400">My requests</h2>
+            <p class="mt-2 text-lg font-semibold text-ink dark:text-white">{{ $requestSummary->get('pending', 0) }} pending</p>
+            <p class="mt-1 text-xs text-ink/65 dark:text-slate-300">{{ $requestSummary->get('approved', 0) }} approved · {{ $requestSummary->get('rejected', 0) }} rejected · {{ $requestSummary->get('cancelled', 0) }} cancelled</p>
+        </article>
+        <a href="{{ route('therapist.portal', ['view' => 'week', 'date' => $today]) }}" class="flex min-h-11 items-center justify-center rounded-lg border border-maroon/15 bg-cream/50 px-4 py-2 text-sm font-semibold text-maroon hover:bg-gold/15 dark:border-slate-600 dark:bg-slate-800 dark:text-gold dark:hover:bg-slate-700 sm:col-span-2 xl:col-span-4">View weekly overview</a>
+    </section>
+
     <section class="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-maroon/10 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-labelledby="duty-status-heading">
         <div>
             <h2 id="duty-status-heading" class="font-semibold text-ink dark:text-white">Duty Status</h2>

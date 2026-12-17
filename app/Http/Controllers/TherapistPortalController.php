@@ -89,7 +89,19 @@ class TherapistPortalController extends Controller
         $todaySchedules = $therapist->schedules()
             ->whereNotNull('published_at')
             ->whereDate('schedule_date', $today)
+            ->with('shiftType')
             ->get();
+        $todaySchedules->each(function (TherapistSchedule $schedule) use ($recurringByDay): void {
+            $recurringAvailability = $recurringByDay->get(Carbon::parse($schedule->schedule_date)->isoWeekday());
+            $schedule->setAttribute(
+                'effective_start_time',
+                $schedule->availability?->start_time ?? $recurringAvailability?->start_time ?? $schedule->start_time,
+            );
+            $schedule->setAttribute(
+                'effective_end_time',
+                $schedule->availability?->end_time ?? $recurringAvailability?->end_time ?? $schedule->end_time,
+            );
+        });
         $hasTodaySchedule = $todaySchedules->isNotEmpty();
         $todayNow = Carbon::now('Asia/Manila');
         $currentStatus = $this->currentStatus(
@@ -120,7 +132,7 @@ class TherapistPortalController extends Controller
         $appointments = $appointmentsByDate->get($queueDate, collect());
         $appointmentHistory = $therapist->appointments()
             ->whereDate('appointment_date', '<=', $today)
-            ->whereIn('appointment_status', ['service_finished', 'completed'])
+            ->whereNotIn('appointment_status', ['pending', 'confirmed', 'arrived', 'in_service'])
             ->with(['customer', 'service'])
             ->orderByDesc('appointment_date')
             ->orderByDesc('appointment_time')
@@ -132,12 +144,26 @@ class TherapistPortalController extends Controller
                 Carbon::parse($today, 'Asia/Manila')->addDays(30)->toDateString(),
             ])
             ->whereIn('appointment_status', ['pending', 'confirmed', 'arrived', 'in_service'])
+            ->where(function (Builder $query) use ($today, $todayNow): void {
+                $query->whereDate('appointment_date', '>', $today)
+                    ->orWhere(function (Builder $todayQuery) use ($today, $todayNow): void {
+                        $todayQuery->whereDate('appointment_date', $today)
+                            ->where(function (Builder $timeQuery) use ($todayNow): void {
+                                $timeQuery->where('appointment_time', '>=', $todayNow->format('H:i:s'))
+                                    ->orWhereIn('appointment_status', ['arrived', 'in_service']);
+                            });
+                    });
+            })
             ->with(['customer', 'service'])
             ->orderBy('appointment_date')
             ->orderBy('appointment_time')
             ->orderBy('id')
             ->limit(20)
             ->get();
+        $requestSummary = $therapist->scheduleRequests()
+            ->selectRaw('status, count(*) as request_count')
+            ->groupBy('status')
+            ->pluck('request_count', 'status');
         $calendarDays = [];
         for ($day = $calendarStart->copy(); $day->lte($calendarEnd); $day->addDay()) {
             $calendarDays[] = $day->copy();
@@ -154,6 +180,8 @@ class TherapistPortalController extends Controller
             'recurringAvailabilities',
             'currentStatus',
             'hasTodaySchedule',
+            'todaySchedules',
+            'requestSummary',
             'weekStart',
             'weekEnd',
             'view',
