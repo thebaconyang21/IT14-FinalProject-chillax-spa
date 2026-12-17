@@ -326,6 +326,57 @@ class TherapistPortalTest extends TestCase
             ->assertExactJson([['id' => $therapist->id, 'name' => $therapist->therapist_name]]);
     }
 
+    public function test_therapist_availability_cannot_extend_beyond_the_assigned_shift(): void
+    {
+        [$user, $therapist] = $this->createLinkedTherapistUser();
+        $schedule = TherapistSchedule::create([
+            'therapist_id' => $therapist->id,
+            'schedule_date' => today('Asia/Manila')->addDay()->toDateString(),
+            'shift_type' => 'afternoon',
+            'start_time' => '11:00:00',
+            'end_time' => '16:00:00',
+        ]);
+
+        $this->actingAs($user)
+            ->from(route('therapist.portal'))
+            ->patch(route('therapist.portal.schedules.availability', $schedule), [
+                'start_time' => '10:00',
+                'end_time' => '16:00',
+            ])
+            ->assertRedirect(route('therapist.portal'))
+            ->assertSessionHas('error', 'Available hours must stay inside your assigned shift.');
+
+        $this->assertDatabaseMissing('therapist_availabilities', [
+            'therapist_schedule_id' => $schedule->id,
+        ]);
+    }
+
+    public function test_therapist_cannot_narrow_availability_around_an_existing_appointment(): void
+    {
+        [$user, $therapist] = $this->createLinkedTherapistUser();
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $schedule = TherapistSchedule::create([
+            'therapist_id' => $therapist->id,
+            'schedule_date' => today('Asia/Manila')->toDateString(),
+            'start_time' => '09:00:00',
+            'end_time' => '17:00:00',
+        ]);
+        $this->createAppointment($therapist, $cashier, 'confirmed', 'Existing Customer');
+
+        $this->actingAs($user)
+            ->from(route('therapist.portal'))
+            ->patch(route('therapist.portal.schedules.availability', $schedule), [
+                'start_time' => '13:00',
+                'end_time' => '16:00',
+            ])
+            ->assertRedirect(route('therapist.portal'))
+            ->assertSessionHas('error', 'These hours would leave an existing appointment outside your availability.');
+
+        $this->assertDatabaseMissing('therapist_availabilities', [
+            'therapist_schedule_id' => $schedule->id,
+        ]);
+    }
+
     public function test_therapist_can_end_early_and_default_pricing_remains_in_the_pos_queue(): void
     {
         $this->travelTo('2026-11-27 11:30:00');
