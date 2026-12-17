@@ -12,6 +12,7 @@ use App\Models\Transaction;
 use App\Models\TransactionDetail;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class TherapistPortalTest extends TestCase
@@ -51,8 +52,38 @@ class TherapistPortalTest extends TestCase
             ->assertSee('My Customer')
             ->assertDontSee('Other Customer')
             ->assertSee('9:00 AM')
-            ->assertDontSee('11:00 AM')
+            ->assertSee('10:00–11:00 AM')
             ->assertSee('Therapist');
+    }
+
+    public function test_day_week_and_month_calendar_views_show_own_appointments_as_occupied_periods(): void
+    {
+        [$user, $therapist] = $this->createLinkedTherapistUser();
+        $otherTherapist = Therapist::create(['therapist_name' => 'Calendar Other Therapist']);
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $this->createAppointment($therapist, $cashier, 'confirmed', 'Calendar Own Customer');
+        $this->createAppointment($otherTherapist, $cashier, 'confirmed', 'Calendar Other Customer');
+        $today = Carbon::now('Asia/Manila')->toDateString();
+
+        $this->actingAs($user)->get(route('therapist.portal', ['view' => 'day', 'date' => $today]))
+            ->assertOk()
+            ->assertSee('My Daily Schedule')
+            ->assertSee('10:00 AM–11:00 AM')
+            ->assertSee('Calendar Own Customer')
+            ->assertDontSee('Calendar Other Customer');
+
+        $this->get(route('therapist.portal', ['view' => 'week', 'date' => $today]))
+            ->assertOk()
+            ->assertSee('My Weekly Duty Schedule')
+            ->assertSee('Calendar Own Customer')
+            ->assertDontSee('Calendar Other Customer');
+
+        $this->get(route('therapist.portal', ['view' => 'month', 'date' => $today]))
+            ->assertOk()
+            ->assertSee('My Monthly Schedule')
+            ->assertSee('10:00–11:00 AM')
+            ->assertSee('Calendar Own Customer')
+            ->assertDontSee('Calendar Other Customer');
     }
 
     public function test_therapist_can_start_and_finish_only_their_own_session(): void

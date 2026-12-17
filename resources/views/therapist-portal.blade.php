@@ -159,7 +159,7 @@
                             @endif
                             @foreach ($dayAppointments->take(2) as $appointment)
                                 <div class="truncate rounded bg-blue-50 px-1.5 py-1 text-[10px] font-medium text-blue-800 sm:text-xs dark:bg-blue-950 dark:text-blue-200">
-                                    {{ \Illuminate\Support\Carbon::parse($appointment->appointment_time)->format('g:i A') }} · {{ $appointment->service->service_name }}
+                                    {{ \Illuminate\Support\Carbon::parse($appointment->calendar_start_time)->format('g:i') }}–{{ \Illuminate\Support\Carbon::parse($appointment->calendar_end_time)->format('g:i A') }} · {{ $appointment->service->service_name }}
                                 </div>
                             @endforeach
                             @if ($dayAppointments->count() > 2)
@@ -170,6 +170,51 @@
                 @endforeach
             </div>
         @else
+        <div class="border-b border-maroon/10 bg-cream/25 p-4 dark:border-slate-700 dark:bg-slate-800/30">
+            @if ($view === 'week')
+                <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-7">
+                    @foreach ($calendarDays as $day)
+                        @php
+                            $dateKey = $day->toDateString();
+                            $daySchedules = $schedules->filter(fn ($schedule) => \Illuminate\Support\Carbon::parse($schedule->schedule_date)->toDateString() === $dateKey);
+                            $dayAppointments = $appointmentsByDate->get($dateKey, collect());
+                        @endphp
+                        <section class="min-h-28 rounded-lg border border-maroon/10 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900" aria-label="{{ $day->format('l, F j') }}">
+                            <h3 class="text-xs font-semibold text-ink dark:text-white">{{ $day->format('D, M j') }}</h3>
+                            @foreach ($daySchedules as $schedule)
+                                <p class="mt-2 rounded bg-emerald-50 px-2 py-1 text-[11px] text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+                                    Shift · {{ \Illuminate\Support\Carbon::parse($schedule->effective_start_time)->format('g:i') }}–{{ \Illuminate\Support\Carbon::parse($schedule->effective_end_time)->format('g:i A') }}
+                                </p>
+                            @endforeach
+                            @foreach ($dayAppointments as $appointment)
+                                <p class="mt-2 rounded bg-blue-50 px-2 py-1 text-[11px] text-blue-800 dark:bg-blue-950 dark:text-blue-200">
+                                    {{ \Illuminate\Support\Carbon::parse($appointment->calendar_start_time)->format('g:i') }}–{{ \Illuminate\Support\Carbon::parse($appointment->calendar_end_time)->format('g:i A') }} · {{ $appointment->service->service_name }}
+                                </p>
+                            @endforeach
+                            @if ($daySchedules->isEmpty() && $dayAppointments->isEmpty())
+                                <p class="mt-2 text-[11px] text-ink/45 dark:text-slate-500">No shift or appointment</p>
+                            @endif
+                        </section>
+                    @endforeach
+                </div>
+            @else
+                @php($dayAppointments = $appointmentsByDate->get($queueDate, collect()))
+                <h3 class="text-sm font-semibold text-ink dark:text-white">Appointments · {{ $focusDate->format('M j, Y') }}</h3>
+                <div class="mt-2 space-y-2">
+                    @forelse ($dayAppointments as $appointment)
+                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200">
+                            <span class="font-semibold">{{ \Illuminate\Support\Carbon::parse($appointment->calendar_start_time)->format('g:i A') }}–{{ \Illuminate\Support\Carbon::parse($appointment->calendar_end_time)->format('g:i A') }} · {{ $appointment->service->service_name }}</span>
+                            <span>{{ $appointment->customer->customer_name }} · {{ str($appointment->appointment_status)->replace('_', ' ')->title() }}</span>
+                        </div>
+                    @empty
+                        <p class="text-xs text-ink/50 dark:text-slate-400">No appointments for this day.</p>
+                    @endforelse
+                </div>
+            @endif
+        </div>
+        <div class="border-b border-maroon/10 px-5 py-3 dark:border-slate-700">
+            <h3 class="text-sm font-semibold text-ink dark:text-white">Shift details and availability</h3>
+        </div>
         <div class="overflow-x-auto">
             <table class="w-full min-w-[720px] text-left text-sm">
                 <thead class="bg-cream/75 text-xs text-ink/70 dark:bg-slate-800 dark:text-slate-300">

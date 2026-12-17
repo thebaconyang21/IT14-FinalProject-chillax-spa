@@ -11,6 +11,7 @@ use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\TherapistController;
 use App\Http\Controllers\TherapistPortalController;
 use App\Http\Controllers\TherapistRecurringAvailabilityController;
+use App\Http\Controllers\TherapistScheduleCalendarController;
 use App\Http\Controllers\TherapistScheduleController;
 use App\Http\Controllers\TherapistScheduleRequestController;
 use App\Http\Controllers\TransactionController;
@@ -88,6 +89,7 @@ Route::middleware(['auth', 'role:admin'])->group(function (): void {
     Route::get('/reports', [ReportController::class, 'index'])->name('reports');
     Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
     Route::get('/therapists', [TherapistController::class, 'index'])->name('therapists');
+    Route::get('/therapist-schedule-calendar', [TherapistScheduleCalendarController::class, 'index'])->name('therapist-schedule-calendar');
     Route::post('/therapists', [TherapistController::class, 'store'])->name('therapists.store');
     Route::get('/therapists/{therapist}', [TherapistController::class, 'show'])->name('therapists.show');
     Route::put('/therapists/{therapist}', [TherapistController::class, 'update'])->name('therapists.update');
