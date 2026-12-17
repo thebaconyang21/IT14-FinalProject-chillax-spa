@@ -52,7 +52,7 @@
     </header>
 
     <section class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="My therapist dashboard">
-        <article class="rounded-xl border border-maroon/10 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <article class="rounded-xl border border-maroon/10 bg-white p-4 shadow-sm dark:border-slate-700">
             <h2 class="text-xs font-semibold uppercase tracking-wide text-ink/55 dark:text-slate-400">Today&apos;s shift</h2>
             @forelse ($todaySchedules as $todaySchedule)
                 <p class="mt-2 text-sm font-semibold text-ink dark:text-white">{{ $todaySchedule->shiftType?->label ?? 'Custom shift' }}</p>
@@ -61,12 +61,12 @@
                 <p class="mt-2 text-sm font-semibold text-ink dark:text-white">No shift assigned</p>
             @endforelse
         </article>
-        <article class="rounded-xl border border-maroon/10 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <article class="rounded-xl border border-maroon/10 bg-white p-4 shadow-sm dark:border-slate-700">
             <h2 class="text-xs font-semibold uppercase tracking-wide text-ink/55 dark:text-slate-400">Current status</h2>
             <p class="mt-2 text-lg font-semibold {{ $statusStyles[$currentStatus] }}">{{ $statusLabels[$currentStatus] }}</p>
             <p class="mt-1 text-xs text-ink/55 dark:text-slate-400">Based on your duty status and today&apos;s availability.</p>
         </article>
-        <article class="rounded-xl border border-maroon/10 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <article class="rounded-xl border border-maroon/10 bg-white p-4 shadow-sm dark:border-slate-700">
             <h2 class="text-xs font-semibold uppercase tracking-wide text-ink/55 dark:text-slate-400">Next appointment</h2>
             @if ($upcomingAppointments->isNotEmpty())
                 @php
@@ -78,15 +78,15 @@
                 <p class="mt-2 text-sm font-semibold text-ink dark:text-white">No upcoming appointments</p>
             @endif
         </article>
-        <article class="rounded-xl border border-maroon/10 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <article class="rounded-xl border border-maroon/10 bg-white p-4 shadow-sm dark:border-slate-700">
             <h2 class="text-xs font-semibold uppercase tracking-wide text-ink/55 dark:text-slate-400">My requests</h2>
             <p class="mt-2 text-lg font-semibold text-ink dark:text-white">{{ $requestSummary->get('pending', 0) }} pending</p>
             <p class="mt-1 text-xs text-ink/65 dark:text-slate-300">{{ $requestSummary->get('approved', 0) }} approved · {{ $requestSummary->get('rejected', 0) }} rejected · {{ $requestSummary->get('cancelled', 0) }} cancelled</p>
         </article>
-        <a href="{{ route('therapist.portal', ['view' => 'week', 'date' => $today]) }}" class="flex min-h-11 items-center justify-center rounded-lg border border-maroon/15 bg-cream/50 px-4 py-2 text-sm font-semibold text-maroon hover:bg-gold/15 dark:border-slate-600 dark:bg-slate-800 dark:text-gold dark:hover:bg-slate-700 sm:col-span-2 xl:col-span-4">View weekly overview</a>
+        <a href="{{ route('therapist.portal', ['view' => 'week', 'date' => $today]) }}" class="flex min-h-11 items-center justify-center rounded-lg border border-maroon/15 bg-cream/50 px-4 py-2 text-sm font-semibold text-maroon hover:bg-gold/15 dark:border-slate-600 dark:text-gold dark:hover:bg-slate-700 sm:col-span-2 xl:col-span-4">View weekly overview</a>
     </section>
 
-    <section class="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-maroon/10 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-labelledby="duty-status-heading">
+    <section class="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-maroon/10 bg-white p-5 shadow-sm dark:border-slate-700" aria-labelledby="duty-status-heading">
         <div>
             <h2 id="duty-status-heading" class="font-semibold text-ink dark:text-white">Duty Status</h2>
             <p class="mt-1 text-sm text-ink/60 dark:text-slate-300">
@@ -111,7 +111,7 @@
         @endif
     </section>
 
-    <section class="mb-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-labelledby="therapist-schedule-heading">
+    <section class="mb-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700" aria-labelledby="therapist-schedule-heading">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-maroon/10 px-5 py-4 dark:border-slate-700">
             <div>
                 <h2 id="therapist-schedule-heading" class="text-base font-semibold text-ink dark:text-white">{{ $view === 'week' ? 'My Weekly Duty Schedule' : ($view === 'day' ? 'My Daily Schedule' : 'My Monthly Schedule') }}</h2>
@@ -137,23 +137,23 @@
         </div>
 
         @if ($hasAssignedShifts)
-            <div class="border-b border-maroon/10 bg-cream/40 px-5 py-3 text-sm text-ink/65 dark:bg-slate-800/60 dark:text-slate-300">
+            <div class="border-b border-maroon/10 bg-cream/40 px-5 py-3 text-sm text-ink/65 dark:text-slate-300">
                 Contact your administrator to request a change to an assigned shift.
             </div>
         @else
-            <form method="POST" action="{{ route('therapist.portal.schedules.store') }}" class="grid gap-3 border-b border-maroon/10 bg-cream/40 p-5 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_auto] dark:border-slate-700 dark:bg-slate-800/60">
+            <form method="POST" action="{{ route('therapist.portal.schedules.store') }}" class="grid gap-3 border-b border-maroon/10 bg-cream/40 p-5 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_auto] dark:border-slate-700">
                 @csrf
                 <div>
                     <label for="schedule-date" class="mb-1 block text-xs font-semibold text-ink/70 dark:text-slate-300">Shift date</label>
-                    <input id="schedule-date" name="schedule_date" type="date" min="{{ $today }}" value="{{ old('schedule_date', $defaultScheduleDate) }}" required class="h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:bg-slate-900 dark:text-white">
+                    <input id="schedule-date" name="schedule_date" type="date" min="{{ $today }}" value="{{ old('schedule_date', $defaultScheduleDate) }}" required class="h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:text-white">
                 </div>
                 <div>
                     <label for="schedule-start" class="mb-1 block text-xs font-semibold text-ink/70 dark:text-slate-300">Start time</label>
-                    <input id="schedule-start" name="start_time" type="time" value="{{ old('start_time', '10:00') }}" required class="h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:bg-slate-900 dark:text-white">
+                    <input id="schedule-start" name="start_time" type="time" value="{{ old('start_time', '10:00') }}" required class="h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:text-white">
                 </div>
                 <div>
                     <label for="schedule-end" class="mb-1 block text-xs font-semibold text-ink/70 dark:text-slate-300">End time</label>
-                    <input id="schedule-end" name="end_time" type="time" value="{{ old('end_time', '18:00') }}" required class="h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:bg-slate-900 dark:text-white">
+                    <input id="schedule-end" name="end_time" type="time" value="{{ old('end_time', '18:00') }}" required class="h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:text-white">
                 </div>
                 <div class="flex items-end">
                     <button type="submit" class="h-10 w-full rounded-lg bg-maroon px-4 text-sm font-semibold text-white transition hover:bg-maroon/90">Add Duty Shift</button>
@@ -162,7 +162,7 @@
         @endif
 
         @if ($view === 'month')
-            <div class="grid grid-cols-7 border-b border-maroon/10 bg-cream/75 text-center text-xs font-semibold text-ink/70 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            <div class="grid grid-cols-7 border-b border-maroon/10 bg-cream/75 text-center text-xs font-semibold text-ink/70 dark:border-slate-700 dark:text-slate-300">
                 @foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $weekday)
                     <div class="px-1 py-3 sm:px-3">{{ $weekday }}</div>
                 @endforeach
@@ -175,7 +175,7 @@
                         $dayAppointments = $appointmentsByDate->get($dateKey, collect());
                         $inCurrentMonth = $day->month === $focusDate->month;
                     @endphp
-                    <a href="{{ route('therapist.portal', ['view' => 'day', 'date' => $dateKey]) }}" class="min-h-28 border-b border-r border-maroon/10 p-1.5 transition hover:bg-gold/10 sm:min-h-36 sm:p-3 dark:border-slate-700 {{ $inCurrentMonth ? 'bg-white dark:bg-slate-900' : 'bg-cream/35 text-ink/40 dark:bg-slate-950/50 dark:text-slate-600' }} {{ $dateKey === $today ? 'ring-2 ring-inset ring-gold' : '' }}">
+                    <a href="{{ route('therapist.portal', ['view' => 'day', 'date' => $dateKey]) }}" class="min-h-28 border-b border-r border-maroon/10 p-1.5 transition hover:bg-gold/10 sm:min-h-36 sm:p-3 dark:border-slate-700 {{ $inCurrentMonth ? 'bg-white' : 'bg-cream/35 text-ink/40 dark:text-slate-600' }} {{ $dateKey === $today ? 'ring-2 ring-inset ring-gold' : '' }}">
                         <div class="flex items-center justify-between gap-1">
                             <span class="text-xs font-semibold sm:text-sm">{{ $day->day }}</span>
                             @if ($daySchedules->isEmpty())
@@ -205,7 +205,7 @@
                 @endforeach
             </div>
         @else
-        <div class="border-b border-maroon/10 bg-cream/25 p-4 dark:border-slate-700 dark:bg-slate-800/30">
+        <div class="border-b border-maroon/10 bg-cream/25 p-4 dark:border-slate-700/30">
             @if ($view === 'week')
                 <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-7">
                     @foreach ($calendarDays as $day)
@@ -214,7 +214,7 @@
                             $daySchedules = $schedules->filter(fn ($schedule) => \Illuminate\Support\Carbon::parse($schedule->schedule_date)->toDateString() === $dateKey);
                             $dayAppointments = $appointmentsByDate->get($dateKey, collect());
                         @endphp
-                        <section class="min-h-28 rounded-lg border border-maroon/10 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900" aria-label="{{ $day->format('l, F j') }}">
+                        <section class="min-h-28 rounded-lg border border-maroon/10 bg-white p-2.5 dark:border-slate-700" aria-label="{{ $day->format('l, F j') }}">
                             <h3 class="text-xs font-semibold text-ink dark:text-white">{{ $day->format('D, M j') }}</h3>
                             @foreach ($daySchedules as $schedule)
                                 <p class="mt-2 rounded bg-emerald-50 px-2 py-1 text-[11px] text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
@@ -252,7 +252,7 @@
         </div>
         <div class="overflow-x-auto">
             <table class="w-full min-w-[720px] text-left text-sm">
-                <thead class="bg-cream/75 text-xs text-ink/70 dark:bg-slate-800 dark:text-slate-300">
+                <thead class="bg-cream/75 text-xs text-ink/70 dark:text-slate-300">
                     <tr>
                         <th scope="col" class="px-5 py-3.5 font-semibold">Date</th>
                         <th scope="col" class="px-5 py-3.5 font-semibold">Assigned Shift</th>
@@ -276,11 +276,11 @@
                                     <div class="flex items-center justify-end gap-2 whitespace-nowrap">
                                         <details class="relative">
                                             <summary class="cursor-pointer list-none rounded-lg border border-maroon/20 px-3 py-2 text-xs font-semibold text-maroon hover:bg-cream dark:border-slate-600 dark:text-white dark:hover:bg-slate-800">Set Hours</summary>
-                                            <form method="POST" action="{{ route('therapist.portal.schedules.availability', $schedule) }}" class="absolute right-0 z-10 mt-2 grid w-64 gap-2 rounded-xl border border-maroon/10 bg-white p-3 text-left shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                                            <form method="POST" action="{{ route('therapist.portal.schedules.availability', $schedule) }}" class="absolute right-0 z-10 mt-2 grid w-64 gap-2 rounded-xl border border-maroon/10 bg-white p-3 text-left shadow-xl dark:border-slate-700">
                                                 @csrf
                                                 @method('PATCH')
-                                                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Available from<input name="start_time" type="time" min="{{ substr($schedule->start_time, 0, 5) }}" max="{{ substr($schedule->end_time, 0, 5) }}" value="{{ substr($schedule->effective_start_time, 0, 5) }}" required class="mt-1 h-9 w-full rounded border border-maroon/15 bg-white px-2 text-sm text-ink dark:border-slate-600 dark:bg-slate-800 dark:text-white"></label>
-                                                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Available until<input name="end_time" type="time" min="{{ substr($schedule->start_time, 0, 5) }}" max="{{ substr($schedule->end_time, 0, 5) }}" value="{{ substr($schedule->effective_end_time, 0, 5) }}" required class="mt-1 h-9 w-full rounded border border-maroon/15 bg-white px-2 text-sm text-ink dark:border-slate-600 dark:bg-slate-800 dark:text-white"></label>
+                                                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Available from<input name="start_time" type="time" min="{{ substr($schedule->start_time, 0, 5) }}" max="{{ substr($schedule->end_time, 0, 5) }}" value="{{ substr($schedule->effective_start_time, 0, 5) }}" required class="mt-1 h-9 w-full rounded border border-maroon/15 bg-white px-2 text-sm text-ink dark:border-slate-600 dark:text-white"></label>
+                                                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Available until<input name="end_time" type="time" min="{{ substr($schedule->start_time, 0, 5) }}" max="{{ substr($schedule->end_time, 0, 5) }}" value="{{ substr($schedule->effective_end_time, 0, 5) }}" required class="mt-1 h-9 w-full rounded border border-maroon/15 bg-white px-2 text-sm text-ink dark:border-slate-600 dark:text-white"></label>
                                                 <button type="submit" class="rounded-lg bg-gold px-3 py-2 text-xs font-semibold text-maroon">Publish Hours</button>
                                             </form>
                                         </details>
@@ -296,12 +296,12 @@
                                     <div class="flex items-center justify-end gap-2 whitespace-nowrap">
                                         <details class="relative">
                                             <summary class="cursor-pointer list-none rounded-lg border border-maroon/20 px-3 py-2 text-xs font-semibold text-maroon hover:bg-cream dark:border-slate-600 dark:text-white dark:hover:bg-slate-800">Edit Shift</summary>
-                                            <form method="POST" action="{{ route('therapist.portal.schedules.update', $schedule) }}" class="absolute right-0 z-10 mt-2 grid w-64 gap-2 rounded-xl border border-maroon/10 bg-white p-3 text-left shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                                            <form method="POST" action="{{ route('therapist.portal.schedules.update', $schedule) }}" class="absolute right-0 z-10 mt-2 grid w-64 gap-2 rounded-xl border border-maroon/10 bg-white p-3 text-left shadow-xl dark:border-slate-700">
                                                 @csrf
                                                 @method('PUT')
-                                                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Shift date<input name="schedule_date" type="date" min="{{ $today }}" value="{{ $schedule->schedule_date }}" required class="mt-1 h-9 w-full rounded border border-maroon/15 bg-white px-2 text-sm text-ink dark:border-slate-600 dark:bg-slate-800 dark:text-white"></label>
-                                                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Start time<input name="start_time" type="time" value="{{ substr($schedule->start_time, 0, 5) }}" required class="mt-1 h-9 w-full rounded border border-maroon/15 bg-white px-2 text-sm text-ink dark:border-slate-600 dark:bg-slate-800 dark:text-white"></label>
-                                                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">End time<input name="end_time" type="time" value="{{ substr($schedule->end_time, 0, 5) }}" required class="mt-1 h-9 w-full rounded border border-maroon/15 bg-white px-2 text-sm text-ink dark:border-slate-600 dark:bg-slate-800 dark:text-white"></label>
+                                                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Shift date<input name="schedule_date" type="date" min="{{ $today }}" value="{{ $schedule->schedule_date }}" required class="mt-1 h-9 w-full rounded border border-maroon/15 bg-white px-2 text-sm text-ink dark:border-slate-600 dark:text-white"></label>
+                                                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Start time<input name="start_time" type="time" value="{{ substr($schedule->start_time, 0, 5) }}" required class="mt-1 h-9 w-full rounded border border-maroon/15 bg-white px-2 text-sm text-ink dark:border-slate-600 dark:text-white"></label>
+                                                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">End time<input name="end_time" type="time" value="{{ substr($schedule->end_time, 0, 5) }}" required class="mt-1 h-9 w-full rounded border border-maroon/15 bg-white px-2 text-sm text-ink dark:border-slate-600 dark:text-white"></label>
                                                 <button type="submit" class="rounded-lg bg-gold px-3 py-2 text-xs font-semibold text-maroon">Save Shift</button>
                                             </form>
                                         </details>
@@ -329,25 +329,25 @@
         @endif
     </section>
 
-    <section class="mb-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-labelledby="recurring-availability-heading">
+    <section class="mb-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700" aria-labelledby="recurring-availability-heading">
         <div class="border-b border-maroon/10 px-5 py-4 dark:border-slate-700">
             <h2 id="recurring-availability-heading" class="text-base font-semibold text-ink dark:text-white">Weekly Availability</h2>
             <p class="mt-1 text-xs text-ink/55 dark:text-slate-400">Set one repeating availability window per weekday. Dated hours take precedence over these weekly hours.</p>
         </div>
-        <form method="POST" action="{{ route('therapist.portal.recurring-availability.store') }}" class="grid gap-3 border-b border-maroon/10 bg-cream/40 p-5 sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-700 dark:bg-slate-800/60">
+        <form method="POST" action="{{ route('therapist.portal.recurring-availability.store') }}" class="grid gap-3 border-b border-maroon/10 bg-cream/40 p-5 sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-700">
             @csrf
             <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Weekday
-                <select name="day_of_week" required class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:bg-slate-900 dark:text-white">
+                <select name="day_of_week" required class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:text-white">
                     @foreach ($weekdayNames as $weekdayNumber => $weekdayName)
                         <option value="{{ $weekdayNumber }}" @selected((string) old('day_of_week') === (string) $weekdayNumber)>{{ $weekdayName }}</option>
                     @endforeach
                 </select>
             </label>
             <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Available from
-                <input name="start_time" type="time" value="{{ old('start_time') }}" required class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:bg-slate-900 dark:text-white">
+                <input name="start_time" type="time" value="{{ old('start_time') }}" required class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:text-white">
             </label>
             <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Available until
-                <input name="end_time" type="time" value="{{ old('end_time') }}" required class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:bg-slate-900 dark:text-white">
+                <input name="end_time" type="time" value="{{ old('end_time') }}" required class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:text-white">
             </label>
             <div class="flex items-end"><button type="submit" class="h-10 w-full rounded-lg bg-maroon px-4 text-sm font-semibold text-white hover:bg-maroon/90">Save Weekly Hours</button></div>
         </form>
@@ -367,14 +367,14 @@
         </div>
     </section>
 
-    <section class="mb-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-labelledby="upcoming-appointments-heading">
+    <section class="mb-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700" aria-labelledby="upcoming-appointments-heading">
         <div class="border-b border-maroon/10 px-5 py-4 dark:border-slate-700">
             <h2 id="upcoming-appointments-heading" class="text-base font-semibold text-ink dark:text-white">Upcoming Appointments</h2>
             <p class="mt-1 text-xs text-ink/55 dark:text-slate-400">Your next 30 days of assigned appointments.</p>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full min-w-[640px] text-left text-sm">
-                <thead class="bg-cream/75 text-xs text-ink/70 dark:bg-slate-800 dark:text-slate-300">
+                <thead class="bg-cream/75 text-xs text-ink/70 dark:text-slate-300">
                     <tr>
                         <th scope="col" class="px-5 py-3.5 font-semibold">Date and Time</th>
                         <th scope="col" class="px-5 py-3.5 font-semibold">Customer</th>
@@ -398,20 +398,20 @@
         </div>
     </section>
 
-    <section class="mb-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-labelledby="schedule-request-heading">
+    <section class="mb-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700" aria-labelledby="schedule-request-heading">
         <div class="border-b border-maroon/10 px-5 py-4 dark:border-slate-700">
             <h2 id="schedule-request-heading" class="text-base font-semibold text-ink dark:text-white">Schedule Change Requests</h2>
             <p class="mt-1 text-xs text-ink/55 dark:text-slate-400">Request a day off, shift change, or different available hours. Changes take effect after administrator approval.</p>
         </div>
-        <form method="POST" action="{{ route('therapist.portal.schedule-requests.store') }}" class="grid gap-3 border-b border-maroon/10 bg-cream/40 p-5 sm:grid-cols-2 dark:border-slate-700 dark:bg-slate-800/60">
+        <form method="POST" action="{{ route('therapist.portal.schedule-requests.store') }}" class="grid gap-3 border-b border-maroon/10 bg-cream/40 p-5 sm:grid-cols-2 dark:border-slate-700">
             @csrf
             <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">
                 Date
-                <input name="requested_date" type="date" min="{{ $today }}" value="{{ old('requested_date', $defaultScheduleDate) }}" required class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:bg-slate-900 dark:text-white">
+                <input name="requested_date" type="date" min="{{ $today }}" value="{{ old('requested_date', $defaultScheduleDate) }}" required class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:text-white">
             </label>
             <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">
                 Request
-                <select id="schedule-request-type" name="request_type" required class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:bg-slate-900 dark:text-white">
+                <select id="schedule-request-type" name="request_type" required class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:text-white">
                     <option value="day_off" @selected(old('request_type') === 'day_off')>Request a day off</option>
                     <option value="shift_change" @selected(old('request_type') === 'shift_change')>Request a shift change</option>
                     <option value="availability_change" @selected(old('request_type') === 'availability_change')>Request different available hours</option>
@@ -419,18 +419,18 @@
             </label>
             <label id="requested-shift-field" class="hidden text-xs font-semibold text-ink/70 dark:text-slate-300">
                 Requested shift
-                <select name="requested_shift" class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:bg-slate-900 dark:text-white">
+                <select name="requested_shift" class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:text-white">
                     <option value="afternoon" @selected(old('requested_shift') === 'afternoon')>Afternoon shift</option>
                     <option value="evening" @selected(old('requested_shift') === 'evening')>Evening shift</option>
                 </select>
             </label>
             <div id="requested-hours-field" class="hidden grid grid-cols-2 gap-3">
-                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Available from<input name="requested_start_time" type="time" value="{{ old('requested_start_time') }}" class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:bg-slate-900 dark:text-white"></label>
-                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Available until<input name="requested_end_time" type="time" value="{{ old('requested_end_time') }}" class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:bg-slate-900 dark:text-white"></label>
+                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Available from<input name="requested_start_time" type="time" value="{{ old('requested_start_time') }}" class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:text-white"></label>
+                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Available until<input name="requested_end_time" type="time" value="{{ old('requested_end_time') }}" class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:text-white"></label>
             </div>
             <label class="text-xs font-semibold text-ink/70 dark:text-slate-300 sm:col-span-2">
                 Reason
-                <textarea name="reason" rows="2" maxlength="1000" required class="mt-1 w-full rounded-lg border border-maroon/15 bg-white px-3 py-2 text-sm text-ink dark:border-slate-600 dark:bg-slate-900 dark:text-white">{{ old('reason') }}</textarea>
+                <textarea name="reason" rows="2" maxlength="1000" required class="mt-1 w-full rounded-lg border border-maroon/15 bg-white px-3 py-2 text-sm text-ink dark:border-slate-600 dark:text-white">{{ old('reason') }}</textarea>
             </label>
             <div class="sm:col-span-2 sm:text-right">
                 <button type="submit" class="rounded-lg bg-maroon px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-maroon/90">Send Request</button>
@@ -474,7 +474,7 @@
         </div>
     </section>
 
-    <section class="overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-labelledby="therapist-sessions-heading">
+    <section class="overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700" aria-labelledby="therapist-sessions-heading">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-maroon/10 px-5 py-4 dark:border-slate-700">
             <div>
                 <h2 id="therapist-sessions-heading" class="text-base font-semibold text-ink dark:text-white">My Daily Session Queue</h2>
@@ -483,13 +483,13 @@
             <form method="GET" action="{{ route('therapist.portal') }}" class="flex items-center gap-2">
                 <input type="hidden" name="week_start" value="{{ $weekStart->toDateString() }}">
                 <label for="queue-date" class="sr-only">Queue date</label>
-                <input id="queue-date" name="date" type="date" value="{{ $queueDate }}" class="h-10 rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:bg-slate-800 dark:text-white">
+                <input id="queue-date" name="date" type="date" value="{{ $queueDate }}" class="h-10 rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:text-white">
                 <button type="submit" class="h-10 rounded-lg border border-maroon/20 px-3 text-sm font-semibold text-maroon hover:bg-cream dark:border-slate-600 dark:text-white dark:hover:bg-slate-800">View Day</button>
             </form>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full min-w-[980px] text-left text-sm">
-                <thead class="bg-cream/75 text-xs text-ink/70 dark:bg-slate-800 dark:text-slate-300">
+                <thead class="bg-cream/75 text-xs text-ink/70 dark:text-slate-300">
                     <tr>
                         <th scope="col" class="px-5 py-3.5 font-semibold">Time</th>
                         <th scope="col" class="px-5 py-3.5 font-semibold">Customer</th>
@@ -537,10 +537,10 @@
                                     @if (in_array($appointment->appointment_status, ['arrived', 'in_service'], true))
                                         <details class="relative">
                                             <summary class="cursor-pointer list-none rounded-lg border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-950">End Session Early</summary>
-                                            <form method="POST" action="{{ route('therapist.portal.appointments.end-early', $appointment) }}" class="absolute right-0 z-10 mt-2 grid w-72 gap-3 rounded-xl border border-maroon/10 bg-white p-4 text-left shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                                            <form method="POST" action="{{ route('therapist.portal.appointments.end-early', $appointment) }}" class="absolute right-0 z-10 mt-2 grid w-72 gap-3 rounded-xl border border-maroon/10 bg-white p-4 text-left shadow-xl dark:border-slate-700">
                                                 @csrf
                                                 @method('PATCH')
-                                                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Reason (optional)<input name="early_end_reason" type="text" maxlength="255" class="mt-1 h-9 w-full rounded-lg border border-maroon/15 bg-white px-2 text-sm text-ink dark:border-slate-600 dark:bg-slate-800 dark:text-white"></label>
+                                                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Reason (optional)<input name="early_end_reason" type="text" maxlength="255" class="mt-1 h-9 w-full rounded-lg border border-maroon/15 bg-white px-2 text-sm text-ink dark:border-slate-600 dark:text-white"></label>
                                                 <p class="text-xs leading-relaxed text-ink/65 dark:text-slate-300">Full reserved session pricing still applies unless you choose to waive the charge.</p>
                                                 <label class="flex items-start gap-2 text-xs text-ink/75 dark:text-slate-300"><input name="waive_charge" type="checkbox" value="1" class="mt-0.5 rounded border-maroon/30 text-maroon focus:ring-gold"><span>Waive charge / Cancel session instead of sending to POS</span></label>
                                                 <button type="submit" class="rounded-lg bg-amber-700 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-800">Confirm Early End</button>
@@ -559,14 +559,14 @@
             </table>
         </div>
     </section>
-    <section class="mt-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-labelledby="appointment-history-heading">
+    <section class="mt-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700" aria-labelledby="appointment-history-heading">
         <div class="border-b border-maroon/10 px-5 py-4 dark:border-slate-700">
             <h2 id="appointment-history-heading" class="text-base font-semibold text-ink dark:text-white">Completed Appointment History</h2>
             <p class="mt-1 text-xs text-ink/55 dark:text-slate-400">Your recently completed sessions.</p>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full min-w-[640px] text-left text-sm">
-                <thead class="bg-cream/75 text-xs text-ink/70 dark:bg-slate-800 dark:text-slate-300">
+                <thead class="bg-cream/75 text-xs text-ink/70 dark:text-slate-300">
                     <tr>
                         <th scope="col" class="px-5 py-3.5 font-semibold">Date and Time</th>
                         <th scope="col" class="px-5 py-3.5 font-semibold">Customer</th>
