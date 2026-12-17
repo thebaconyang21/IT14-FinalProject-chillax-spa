@@ -12,6 +12,7 @@ use App\Models\TherapistSchedule;
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class AppointmentCheckoutWorkflowTest extends TestCase
@@ -20,7 +21,7 @@ class AppointmentCheckoutWorkflowTest extends TestCase
 
     public function test_ending_session_early_frees_remaining_time_for_a_new_booking_at_minute_35(): void
     {
-        $this->travelTo('2026-11-27 11:30:00');
+        $this->travelTo(Carbon::parse('2026-11-27 11:30:00', 'Asia/Manila'));
         $fixture = $this->createEarlyEndAppointment();
 
         $this->actingAs($fixture['cashier'])
@@ -36,7 +37,7 @@ class AppointmentCheckoutWorkflowTest extends TestCase
 
         $endedAppointment = $fixture['appointment']->fresh();
         $this->assertSame('service_finished', $endedAppointment->appointment_status);
-        $this->assertSame('2026-11-27 11:30:00', $endedAppointment->actual_ended_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-11-27 03:30:00', $endedAppointment->actual_ended_at->format('Y-m-d H:i:s'));
         $this->assertSame('Customer requested a shorter session.', $endedAppointment->early_end_reason);
         $this->assertSame(420.0, (float) $endedAppointment->reserved_price);
         $this->assertSame('available', $fixture['therapist']->fresh()->availability_status);
@@ -69,7 +70,7 @@ class AppointmentCheckoutWorkflowTest extends TestCase
 
     public function test_early_finished_appointment_keeps_original_price_snapshots_for_pos_checkout(): void
     {
-        $this->travelTo('2026-11-27 11:30:00');
+        $this->travelTo(Carbon::parse('2026-11-27 11:30:00', 'Asia/Manila'));
         $fixture = $this->createEarlyEndAppointment();
         $this->actingAs($fixture['cashier'])
             ->patch(route('appointments.end-early', $fixture['appointment']), [
@@ -118,13 +119,13 @@ class AppointmentCheckoutWorkflowTest extends TestCase
             'addon_price' => 35,
         ]);
         $this->assertSame('completed', $fixture['appointment']->fresh()->appointment_status);
-        $this->assertSame('2026-11-27 11:30:00', $fixture['appointment']->fresh()->actual_ended_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-11-27 03:30:00', $fixture['appointment']->fresh()->actual_ended_at->format('Y-m-d H:i:s'));
         $this->assertDatabaseCount('commissions', 1);
     }
 
     public function test_waiving_charge_early_cancels_the_session_and_excludes_it_from_pos(): void
     {
-        $this->travelTo('2026-11-27 11:30:00');
+        $this->travelTo(Carbon::parse('2026-11-27 11:30:00', 'Asia/Manila'));
         $fixture = $this->createEarlyEndAppointment();
 
         $this->actingAs($fixture['cashier'])
@@ -148,7 +149,7 @@ class AppointmentCheckoutWorkflowTest extends TestCase
 
     public function test_ending_early_rejects_an_appointment_that_is_not_arrived_or_in_service(): void
     {
-        $this->travelTo('2026-11-27 11:30:00');
+        $this->travelTo(Carbon::parse('2026-11-27 11:30:00', 'Asia/Manila'));
         $fixture = $this->createEarlyEndAppointment();
         $fixture['appointment']->update(['appointment_status' => 'pending']);
         $fixture['therapist']->update(['availability_status' => 'available']);
@@ -168,7 +169,7 @@ class AppointmentCheckoutWorkflowTest extends TestCase
 
     public function test_cashier_can_book_check_in_checkout_and_retrieve_the_receipt_and_commission(): void
     {
-        $this->travelTo('2026-11-27 09:00:00');
+        $this->travelTo(Carbon::parse('2026-11-27 09:00:00', 'Asia/Manila'));
 
         $cashier = User::factory()->create(['role' => 'cashier']);
         $customer = Customer::create([

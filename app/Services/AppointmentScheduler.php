@@ -176,8 +176,8 @@ class AppointmentScheduler
 
         $therapists = Therapist::query()
             ->active()
-            ->when($date === now()->toDateString(), function (Builder $query): void {
-                $query->where('availability_status', '!=', 'off_duty');
+            ->when($date === Carbon::now('Asia/Manila')->toDateString(), function (Builder $query): void {
+                $query->whereNotIn('availability_status', ['off_duty', 'in_service']);
             })
             ->with([
                 'recurringAvailabilities',
