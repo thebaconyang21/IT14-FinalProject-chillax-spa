@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Appointment;
 use App\Models\Therapist;
 use App\Models\TherapistSchedule;
 use App\Models\TherapistScheduleRequest;
@@ -19,9 +20,15 @@ class TherapistScheduleRequestController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'requested_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.Carbon::now('Asia/Manila')->toDateString()],
-            'request_type' => ['required', Rule::in(['day_off', 'shift_change'])],
+            'requested_date' => [
+                'required',
+                'date_format:Y-m-d',
+                'after_or_equal:'.Carbon::now('Asia/Manila')->toDateString(),
+            ],
+            'request_type' => ['required', Rule::in(['day_off', 'shift_change', 'availability_change'])],
             'requested_shift' => ['nullable', 'required_if:request_type,shift_change', Rule::in(['afternoon', 'evening'])],
+            'requested_start_time' => ['nullable', 'required_if:request_type,availability_change', 'date_format:H:i'],
+            'requested_end_time' => ['nullable', 'required_if:request_type,availability_change', 'date_format:H:i', 'after:requested_start_time'],
             'reason' => ['required', 'string', 'max:1000'],
         ]);
         $therapist = $request->user()->therapist;
@@ -56,6 +63,12 @@ class TherapistScheduleRequestController extends Controller
                 'request_type' => $validated['request_type'],
                 'requested_shift' => $validated['request_type'] === 'shift_change'
                     ? $validated['requested_shift']
+                    : null,
+                'requested_start_time' => $validated['request_type'] === 'availability_change'
+                    ? $validated['requested_start_time']
+                    : null,
+                'requested_end_time' => $validated['request_type'] === 'availability_change'
+                    ? $validated['requested_end_time']
                     : null,
                 'reason' => trim($validated['reason']),
             ]);
@@ -144,7 +157,7 @@ class TherapistScheduleRequestController extends Controller
                 }
 
                 $schedule->delete();
-            } else {
+            } elseif ($lockedRequest->request_type === 'shift_change') {
                 $shift = $shiftRoster->shift((string) $lockedRequest->requested_shift);
                 if ($shift === null) {
                     return 'shift_invalid';
@@ -199,6 +212,35 @@ class TherapistScheduleRequestController extends Controller
                     'start_time' => $startTime,
                     'end_time' => $endTime,
                 ]);
+            } else {
+                $startTime = $lockedRequest->requested_start_time;
+                $endTime = $lockedRequest->requested_end_time;
+                if ($startTime < $schedule->start_time || $endTime > $schedule->end_time) {
+                    return 'availability_bounds';
+                }
+
+                $appointments = Appointment::query()
+                    ->where('therapist_id', $therapist->getKey())
+                    ->whereDate('appointment_date', $lockedRequest->requested_date)
+                    ->whereIn('appointment_status', ['pending', 'confirmed', 'arrived', 'in_service'])
+                    ->with('service')
+                    ->lockForUpdate()
+                    ->get();
+                foreach ($appointments as $appointment) {
+                    $appointmentStart = Carbon::parse(
+                        $lockedRequest->requested_date->toDateString().' '.$appointment->appointment_time
+                    )->format('H:i:s');
+                    $appointmentEnd = $appointment->actual_ended_at
+                        ?? Carbon::parse($appointmentStart)->addMinutes((int) $appointment->service->duration);
+                    if ($appointmentStart < $startTime || $appointmentEnd->format('H:i:s') > $endTime) {
+                        return 'appointments';
+                    }
+                }
+
+                $schedule->availability()->updateOrCreate([], [
+                    'start_time' => $startTime,
+                    'end_time' => $endTime,
+                ]);
             }
 
             $this->markReviewed($lockedRequest, $request, 'approved', $validated['review_note'] ?? null);
@@ -236,6 +278,7 @@ class TherapistScheduleRequestController extends Controller
             'pending_exists' => 'You already have a pending request for that date.',
             'appointments' => 'This change would leave an existing appointment outside the therapist schedule.',
             'availability' => 'Published availability falls outside the requested shift. Ask the therapist to update their hours first.',
+            'availability_bounds' => 'Requested hours must fit within the assigned shift.',
             'recurring_availability' => 'The requested shift does not contain the therapist’s recurring weekly hours.',
             'capacity' => 'The requested shift already has four therapists assigned for that date.',
             'overlap' => 'The requested shift overlaps another schedule for this therapist.',
