@@ -42,4 +42,9 @@ class TherapistScheduleRequest extends Model
     {
         return $this->belongsTo(User::class, 'reviewed_by');
     }
+
+    public function requestedShiftType(): BelongsTo
+    {
+        return $this->belongsTo(ShiftType::class, 'requested_shift', 'code');
+    }
 }

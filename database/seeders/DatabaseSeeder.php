@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             InitialAccountsSeeder::class,
             SpaMenuSeeder::class,
+            ShiftTypeSeeder::class,
         ]);
 
         if (app()->environment(['local', 'testing'])) {
