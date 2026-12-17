@@ -19,6 +19,7 @@ class UpdateTherapistScheduleRequest extends FormRequest
             'shift_type' => ['nullable', 'string', 'in:afternoon,evening'],
             'start_time' => ['required_without:shift_type', 'nullable', 'date_format:H:i'],
             'end_time' => ['required_without:shift_type', 'nullable', 'date_format:H:i', 'after:start_time'],
+            'publish' => ['sometimes', 'boolean'],
         ];
     }
 }

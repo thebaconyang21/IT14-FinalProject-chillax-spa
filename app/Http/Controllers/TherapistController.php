@@ -5,9 +5,10 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Therapists\StoreTherapistRequest;
 use App\Http\Requests\Therapists\UpdateTherapistRequest;
 use App\Models\Commission;
+use App\Models\ShiftType;
 use App\Models\Therapist;
-use App\Models\TherapistScheduleRequest;
 use App\Models\TherapistSchedule;
+use App\Models\TherapistScheduleRequest;
 use App\Models\Transaction;
 use App\Models\TransactionDetail;
 use Illuminate\Database\Eloquent\Builder;
@@ -63,6 +64,16 @@ class TherapistController extends Controller
             ->orderBy('requested_date')
             ->orderBy('id')
             ->get();
+        $shiftTypes = ShiftType::query()->orderBy('start_time')->get();
+        if ($shiftTypes->isEmpty()) {
+            $shiftTypes = collect(config('therapist.shifts', []))
+                ->map(fn (array $shift, string $code): object => (object) [
+                    'code' => $code,
+                    'label' => $shift['label'],
+                    'start_time' => $shift['start_time'],
+                    'end_time' => $shift['end_time'],
+                ]);
+        }
 
         return view('therapists', compact(
             'therapists',
@@ -73,6 +84,7 @@ class TherapistController extends Controller
             'availableTherapists',
             'totalCommission',
             'scheduleRequests',
+            'shiftTypes',
         ));
     }
 
@@ -155,6 +167,9 @@ class TherapistController extends Controller
                         'start_time' => $schedule->start_time,
                         'start_label' => Carbon::parse($schedule->start_time)->format('g:i A'),
                         'end_time' => $schedule->end_time,
+                        'is_published' => $schedule->published_at !== null,
+                        'is_published' => $schedule->published_at !== null,
+                        'published_at' => $schedule->published_at?->toIso8601String(),
                         'end_label' => Carbon::parse($schedule->end_time)->format('g:i A'),
                     ];
                 }

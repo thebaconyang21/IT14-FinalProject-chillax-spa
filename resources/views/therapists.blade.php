@@ -264,8 +264,9 @@
                         <label class="sm:col-span-2">
                             <span class="mb-1 block text-xs font-medium text-ink/65">Assigned shift</span>
                             <select name="shift_type" id="schedule-shift-type" class="h-10 w-full rounded-lg border border-maroon/15 bg-white px-2 text-sm outline-none focus:border-gold focus:ring-2 focus:ring-gold/25">
-                                <option value="afternoon">Afternoon · 11:00 AM–4:00 PM</option>
-                                <option value="evening">Evening · 4:00 PM–11:00 PM</option>
+                                @foreach ($shiftTypes as $shiftType)
+                                    <option value="{{ $shiftType->code }}">{{ $shiftType->label }} · {{ \Illuminate\Support\Carbon::parse($shiftType->start_time)->format('g:i A') }}–{{ \Illuminate\Support\Carbon::parse($shiftType->end_time)->format('g:i A') }}</option>
+                                @endforeach
                                 <option id="custom-schedule-option" value="">Custom hours (legacy schedule)</option>
                             </select>
                             @error('shift_type')<span class="mt-1 block text-xs text-red-700">{{ $message }}</span>@enderror
@@ -283,6 +284,10 @@
                             @error('end_time')<span class="mt-1 block text-xs text-red-700">{{ $message }}</span>@enderror
                         </label>
                     </div>
+                    <label class="flex items-center gap-2 text-xs text-ink/70">
+                        <input type="checkbox" name="publish" value="1" id="schedule-publish" checked class="rounded border-maroon/20 text-gold focus:ring-gold">
+                        Publish this shift after saving
+                    </label>
                     <p class="text-xs text-ink/55">A maximum of four therapists can be assigned to each shift per day.</p>
                     @error('therapist_id')<span class="block text-xs text-red-700">{{ $message }}</span>@enderror
                     <div class="flex justify-end gap-2">
@@ -369,6 +374,7 @@
         const therapistUpdateUrl = @json(route('therapists.update', ['therapist' => '__THERAPIST__']));
         const scheduleUpdateUrl = @json(route('therapist-schedules.update', ['schedule' => '__SCHEDULE__']));
         const scheduleDeleteUrl = @json(route('therapist-schedules.destroy', ['schedule' => '__SCHEDULE__']));
+        const schedulePublishUrl = @json(route('therapist-schedules.publish', ['schedule' => '__SCHEDULE__']));
         const csrfToken = @json(csrf_token());
         let modalTrigger = null;
         let activeTherapistId = null;
@@ -463,6 +469,9 @@
                 const time = document.createElement('p');
                 time.className = 'mt-1 text-xs text-ink/55';
                 time.textContent = `${schedule.shift_label} · ${schedule.start_label} - ${schedule.end_label}`;
+                const publication = document.createElement('p');
+                publication.className = `mt-1 text-xs ${schedule.is_published ? 'text-emerald-700' : 'text-amber-700'}`;
+                publication.textContent = schedule.is_published ? 'Published' : 'Draft · hidden from booking';
                 const actions = document.createElement('div');
                 actions.className = 'mt-3 flex gap-2';
                 const edit = document.createElement('button');
@@ -473,6 +482,25 @@
                 edit.dataset.schedule = JSON.stringify(schedule);
                 edit.className = 'rounded-lg border border-maroon/15 px-3 py-1.5 text-xs font-medium text-ink hover:border-gold hover:bg-gold/10';
                 edit.textContent = 'Edit';
+                if (!schedule.is_published) {
+                    const publishForm = document.createElement('form');
+                    publishForm.method = 'POST';
+                    publishForm.action = schedulePublishUrl.replace('__SCHEDULE__', encodeURIComponent(schedule.id));
+                    const publishToken = document.createElement('input');
+                    publishToken.type = 'hidden';
+                    publishToken.name = '_token';
+                    publishToken.value = csrfToken;
+                    const publishMethod = document.createElement('input');
+                    publishMethod.type = 'hidden';
+                    publishMethod.name = '_method';
+                    publishMethod.value = 'PATCH';
+                    const publishButton = document.createElement('button');
+                    publishButton.type = 'submit';
+                    publishButton.className = 'rounded-lg bg-gold px-3 py-1.5 text-xs font-semibold text-maroon';
+                    publishButton.textContent = 'Publish';
+                    publishForm.append(publishToken, publishMethod, publishButton);
+                    actions.append(publishForm);
+                }
                 const deleteForm = document.createElement('form');
                 deleteForm.method = 'POST';
                 deleteForm.action = scheduleDeleteUrl.replace('__SCHEDULE__', encodeURIComponent(schedule.id));
@@ -492,7 +520,7 @@
                 deleteButton.textContent = 'Archive';
                 deleteForm.append(token, method, deleteButton);
                 actions.append(edit, deleteForm);
-                content.append(date, time, actions);
+                content.append(date, time, publication, actions);
                 item.append(marker, content);
                 container.appendChild(item);
             });
@@ -548,6 +576,7 @@
             const customOption = document.getElementById('custom-schedule-option');
             customOption.disabled = !schedule?.id || Boolean(schedule?.shift_type);
             shiftSelect.value = schedule?.shift_type ?? (schedule?.id ? '' : 'afternoon');
+            document.getElementById('schedule-publish').checked = schedule ? schedule.is_published : true;
             updateScheduleShiftFields();
             const isEditing = Boolean(schedule?.id);
             document.getElementById('schedule-date').min = isEditing ? '' : @json(now()->toDateString());

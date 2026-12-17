@@ -10,9 +10,9 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\TherapistController;
 use App\Http\Controllers\TherapistPortalController;
+use App\Http\Controllers\TherapistRecurringAvailabilityController;
 use App\Http\Controllers\TherapistScheduleController;
 use App\Http\Controllers\TherapistScheduleRequestController;
-use App\Http\Controllers\TherapistRecurringAvailabilityController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
@@ -96,6 +96,7 @@ Route::middleware(['auth', 'role:admin'])->group(function (): void {
     Route::post('/therapist-schedules', [TherapistScheduleController::class, 'store'])->name('therapist-schedules.store');
     Route::put('/therapist-schedules/{schedule}', [TherapistScheduleController::class, 'update'])->name('therapist-schedules.update');
     Route::delete('/therapist-schedules/{schedule}', [TherapistScheduleController::class, 'destroy'])->name('therapist-schedules.destroy');
+    Route::patch('/therapist-schedules/{schedule}/publish', [TherapistScheduleController::class, 'publish'])->name('therapist-schedules.publish');
     Route::patch('/therapist-schedule-requests/{scheduleRequest}/review', [TherapistScheduleRequestController::class, 'review'])
         ->name('therapist-schedule-requests.review');
     Route::get('/services', [ServiceController::class, 'index'])->name('services');
