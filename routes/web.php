@@ -96,6 +96,7 @@ Route::middleware(['auth', 'role:admin'])->group(function (): void {
     Route::post('/therapist-schedules', [TherapistScheduleController::class, 'store'])->name('therapist-schedules.store');
     Route::put('/therapist-schedules/{schedule}', [TherapistScheduleController::class, 'update'])->name('therapist-schedules.update');
     Route::delete('/therapist-schedules/{schedule}', [TherapistScheduleController::class, 'destroy'])->name('therapist-schedules.destroy');
+    Route::post('/therapist-schedules/rotation', [TherapistScheduleController::class, 'generateRotation'])->name('therapist-schedules.rotation');
     Route::patch('/therapist-schedules/{schedule}/publish', [TherapistScheduleController::class, 'publish'])->name('therapist-schedules.publish');
     Route::patch('/therapist-schedule-requests/{scheduleRequest}/review', [TherapistScheduleRequestController::class, 'review'])
         ->name('therapist-schedule-requests.review');

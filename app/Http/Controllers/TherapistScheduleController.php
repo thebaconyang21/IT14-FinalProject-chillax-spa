@@ -7,14 +7,35 @@ use App\Http\Requests\TherapistSchedules\UpdateTherapistScheduleRequest;
 use App\Models\ShiftType;
 use App\Models\Therapist;
 use App\Models\TherapistSchedule;
+use App\Services\TherapistRosterRotation;
 use App\Services\TherapistScheduleBookingGuard;
 use App\Services\TherapistScheduleOverlap;
 use App\Services\TherapistShiftRoster;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class TherapistScheduleController extends Controller
 {
+    public function generateRotation(Request $request, TherapistRosterRotation $rotation): RedirectResponse
+    {
+        $validated = $request->validate([
+            'start_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date'],
+        ]);
+        if (Carbon::parse($validated['start_date'])->diffInDays(Carbon::parse($validated['end_date'])) > 30) {
+            throw ValidationException::withMessages(['end_date' => 'Generate no more than 31 days at a time.']);
+        }
+
+        $result = $rotation->generate($validated['start_date'], $validated['end_date']);
+
+        return redirect()->route('therapists')
+            ->with('success', "Generated {$result['created']} draft roster assignments. Drafts stay hidden from booking until published.")
+            ->with('rotation_conflicts', $result['conflicts']);
+    }
+
     public function store(
         StoreTherapistScheduleRequest $request,
         TherapistScheduleOverlap $scheduleOverlap,
@@ -199,6 +220,20 @@ class TherapistScheduleController extends Controller
             }
             if ($scheduleOverlap->exists((int) $therapist->id, $lockedSchedule->schedule_date, $lockedSchedule->start_time, $lockedSchedule->end_time, (int) $lockedSchedule->id)) {
                 return 'overlap';
+            }
+            if ($lockedSchedule->availability !== null
+                && ($lockedSchedule->availability->start_time < $lockedSchedule->start_time
+                    || $lockedSchedule->availability->end_time > $lockedSchedule->end_time)) {
+                return 'availability';
+            }
+            if (! $shiftRoster->recurringAvailabilityFitsSchedule(
+                (int) $therapist->getKey(),
+                $lockedSchedule->schedule_date,
+                $lockedSchedule->start_time,
+                $lockedSchedule->end_time,
+                $lockedSchedule->availability !== null,
+            )) {
+                return 'recurring_availability';
             }
             if ($bookingGuard->wouldInvalidateAppointments($lockedSchedule, [
                 'therapist_id' => $lockedSchedule->therapist_id,

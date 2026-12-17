@@ -27,6 +27,16 @@
             {{ session('error') }}
         </div>
     @endif
+    @if (session('rotation_conflicts'))
+        <div class="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">
+            <p class="font-semibold">Roster rotation needs attention</p>
+            <ul class="mt-1 list-inside list-disc">
+                @foreach (session('rotation_conflicts') as $conflict)
+                    <li>{{ $conflict }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
     @if ($errors->any())
         <div class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
             <p class="font-semibold">Please correct the following:</p>
@@ -48,6 +58,25 @@
             Add Therapist
         </button>
     </div>
+
+    <section class="mb-6 rounded-xl border border-maroon/10 bg-white p-5 shadow-sm" aria-labelledby="roster-rotation-heading">
+        <div class="mb-4">
+            <h2 id="roster-rotation-heading" class="text-base font-semibold text-ink">Generate rotating roster</h2>
+            <p class="mt-1 text-xs text-ink/60">Create draft assignments for up to 31 days. Each shift is filled to its four-therapist limit when enough active, appointment-compatible therapists are available. Existing schedules are kept.</p>
+        </div>
+        <form method="POST" action="{{ route('therapist-schedules.rotation') }}" class="flex flex-col gap-3 sm:flex-row sm:items-end">
+            @csrf
+            <label class="w-full sm:max-w-56">
+                <span class="mb-1.5 block text-xs font-medium text-ink/65">First date</span>
+                <input name="start_date" type="date" required min="{{ now()->toDateString() }}" value="{{ old('start_date', now()->toDateString()) }}" class="h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink outline-none focus:border-gold focus:ring-2 focus:ring-gold/25">
+            </label>
+            <label class="w-full sm:max-w-56">
+                <span class="mb-1.5 block text-xs font-medium text-ink/65">Last date</span>
+                <input name="end_date" type="date" required min="{{ now()->toDateString() }}" value="{{ old('end_date', now()->addDays(6)->toDateString()) }}" class="h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink outline-none focus:border-gold focus:ring-2 focus:ring-gold/25">
+            </label>
+            <button type="submit" class="min-h-10 rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-maroon transition hover:bg-gold/90">Generate drafts</button>
+        </form>
+    </section>
 
     <section class="mb-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm" aria-labelledby="schedule-requests-heading">
         <div class="flex items-center justify-between border-b border-maroon/10 px-5 py-4">
