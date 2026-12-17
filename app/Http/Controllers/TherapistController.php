@@ -11,6 +11,7 @@ use App\Models\TherapistSchedule;
 use App\Models\TherapistScheduleRequest;
 use App\Models\Transaction;
 use App\Models\TransactionDetail;
+use App\Services\TherapistScheduleBookingGuard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
@@ -21,7 +22,7 @@ use Illuminate\View\View;
 
 class TherapistController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, TherapistScheduleBookingGuard $bookingGuard): View
     {
         $validated = $request->validate([
             'week_start' => ['sometimes', 'required', 'date_format:Y-m-d'],
@@ -64,6 +65,27 @@ class TherapistController extends Controller
             ->orderBy('requested_date')
             ->orderBy('id')
             ->get();
+        $scheduleConflicts = collect();
+        TherapistSchedule::query()
+            ->with(['therapist', 'availability', 'therapist.recurringAvailabilities'])
+            ->whereDate('schedule_date', '>=', Carbon::now('Asia/Manila')->toDateString())
+            ->orderBy('schedule_date')
+            ->orderBy('start_time')
+            ->get()
+            ->each(function (TherapistSchedule $schedule) use ($bookingGuard, $scheduleConflicts): void {
+                $replacement = [
+                    'therapist_id' => (int) $schedule->therapist_id,
+                    'schedule_date' => $schedule->schedule_date,
+                    'start_time' => $schedule->start_time,
+                    'end_time' => $schedule->end_time,
+                ];
+                foreach ($bookingGuard->conflictingAppointments($schedule, $replacement) as $appointment) {
+                    $scheduleConflicts->push([
+                        'schedule' => $schedule,
+                        'appointment' => $appointment,
+                    ]);
+                }
+            });
         $shiftTypes = ShiftType::query()->orderBy('start_time')->get();
         if ($shiftTypes->isEmpty()) {
             $shiftTypes = collect(config('therapist.shifts', []))
@@ -84,6 +106,7 @@ class TherapistController extends Controller
             'availableTherapists',
             'totalCommission',
             'scheduleRequests',
+            'scheduleConflicts',
             'shiftTypes',
         ));
     }

@@ -132,7 +132,11 @@ class TherapistScheduleController extends Controller
             abort_if($therapist === null, 404);
             abort_unless($therapist->is_active, 422, 'Inactive therapists cannot be assigned to a shift.');
 
-            if ($bookingGuard->wouldInvalidateAppointments($lockedSchedule, $validated)) {
+            if (($publish || $lockedSchedule->published_at !== null)
+                && $bookingGuard->wouldInvalidateAppointments(
+                    $lockedSchedule,
+                    $publish ? $validated : null,
+                )) {
                 return 'appointments';
             }
             if ($lockedSchedule->availability !== null

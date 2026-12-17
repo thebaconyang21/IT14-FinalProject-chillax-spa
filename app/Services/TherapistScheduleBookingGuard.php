@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Appointment;
 use App\Models\TherapistSchedule;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 
 class TherapistScheduleBookingGuard
@@ -12,15 +13,26 @@ class TherapistScheduleBookingGuard
      * Return true when changing or removing a shift would leave an active booking
      * without any schedule that covers its full service duration.
      *
-     * @param array{therapist_id: int|string, schedule_date: string, start_time: string, end_time: string}|null $replacement
+     * @param  array{therapist_id: int|string, schedule_date: string, start_time: string, end_time: string}|null  $replacement
      */
     public function wouldInvalidateAppointments(TherapistSchedule $schedule, ?array $replacement): bool
     {
+        return $this->conflictingAppointments($schedule, $replacement)->isNotEmpty();
+    }
+
+    /**
+     * @param  array{therapist_id: int|string, schedule_date: string, start_time: string, end_time: string}|null  $replacement
+     * @return Collection<int, Appointment>
+     */
+    public function conflictingAppointments(TherapistSchedule $schedule, ?array $replacement): Collection
+    {
+        $conflicts = new Collection;
+        $schedule->loadMissing(['availability', 'therapist.recurringAvailabilities']);
         $appointments = Appointment::query()
             ->where('therapist_id', $schedule->therapist_id)
             ->whereDate('appointment_date', $schedule->schedule_date)
             ->whereIn('appointment_status', ['pending', 'confirmed', 'arrived', 'in_service'])
-            ->with('service')
+            ->with(['service', 'customer'])
             ->lockForUpdate()
             ->get();
 
@@ -31,25 +43,32 @@ class TherapistScheduleBookingGuard
                 ?? $start->copy()->addMinutes((int) $appointment->service->duration);
 
             $coveredByAnotherSchedule = TherapistSchedule::query()
+                ->with(['availability', 'therapist.recurringAvailabilities'])
                 ->where('therapist_id', $schedule->therapist_id)
                 ->whereDate('schedule_date', $date)
                 ->where('id', '!=', $schedule->getKey())
-                ->where('start_time', '<=', $start->format('H:i:s'))
-                ->where('end_time', '>=', $end->format('H:i:s'))
-                ->exists();
+                ->whereNotNull('published_at')
+                ->get()
+                ->contains(fn (TherapistSchedule $otherSchedule): bool => $this->scheduleCovers(
+                    $otherSchedule,
+                    $date,
+                    $start,
+                    $end,
+                ));
 
             if ($coveredByAnotherSchedule || $this->replacementCovers($replacement, $schedule, $date, $start, $end)) {
                 continue;
             }
 
-            return true;
+            $appointment->setAttribute('conflicting_schedule_id', $schedule->getKey());
+            $conflicts->push($appointment);
         }
 
-        return false;
+        return $conflicts;
     }
 
     /**
-     * @param array{therapist_id: int|string, schedule_date: string, start_time: string, end_time: string}|null $replacement
+     * @param  array{therapist_id: int|string, schedule_date: string, start_time: string, end_time: string}|null  $replacement
      */
     private function replacementCovers(
         ?array $replacement,
@@ -64,9 +83,36 @@ class TherapistScheduleBookingGuard
             return false;
         }
 
-        $replacementStart = Carbon::parse($date.' '.$replacement['start_time']);
-        $replacementEnd = Carbon::parse($date.' '.$replacement['end_time']);
+        $replacementStartTime = $replacement['start_time'];
+        $replacementEndTime = $replacement['end_time'];
+        $availability = $schedule->availability;
+        $recurring = $schedule->therapist?->recurringAvailabilities
+            ?->firstWhere('day_of_week', Carbon::parse($date)->isoWeekday());
+        $availabilityStart = $availability?->start_time ?? $recurring?->start_time;
+        $availabilityEnd = $availability?->end_time ?? $recurring?->end_time;
+        if ($availabilityStart !== null) {
+            $replacementStartTime = max($replacementStartTime, $availabilityStart);
+        }
+        if ($availabilityEnd !== null) {
+            $replacementEndTime = min($replacementEndTime, $availabilityEnd);
+        }
+
+        $replacementStart = Carbon::parse($date.' '.$replacementStartTime);
+        $replacementEnd = Carbon::parse($date.' '.$replacementEndTime);
 
         return $replacementStart->lte($start) && $replacementEnd->gte($end);
+    }
+
+    private function scheduleCovers(TherapistSchedule $schedule, string $date, Carbon $start, Carbon $end): bool
+    {
+        $recurring = $schedule->therapist?->recurringAvailabilities
+            ?->firstWhere('day_of_week', Carbon::parse($date)->isoWeekday());
+        $availabilityStart = $schedule->availability?->start_time ?? $recurring?->start_time;
+        $availabilityEnd = $schedule->availability?->end_time ?? $recurring?->end_time;
+        $scheduleStart = max($schedule->start_time, $availabilityStart ?? $schedule->start_time);
+        $scheduleEnd = min($schedule->end_time, $availabilityEnd ?? $schedule->end_time);
+
+        return Carbon::parse($date.' '.$scheduleStart)->lte($start)
+            && Carbon::parse($date.' '.$scheduleEnd)->gte($end);
     }
 }
