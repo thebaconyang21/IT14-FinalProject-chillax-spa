@@ -8,10 +8,19 @@
 @endphp
 
 <article {{ $attributes->merge(['class' => 'rounded-lg border px-2.5 py-2 '.$wrapperClass]) }}>
-    <p class="truncate text-xs font-semibold">
-        {{ $event['start']->format('g:i A') }}–{{ $event['end']->format('g:i A') }}
-        · {{ $event['therapist'] }}
-    </p>
+    @if ($compact)
+        <p class="truncate text-xs font-semibold">
+            {{ $event['start']->format('g:i A') }}–{{ $event['end']->format('g:i A') }}
+            · {{ $event['therapist'] }}
+        </p>
+    @else
+        <div class="flex min-w-0 items-center justify-between gap-2 text-xs font-semibold">
+            <p class="truncate">{{ $event['therapist'] }}</p>
+            <p class="shrink-0 whitespace-nowrap text-right">
+                {{ $event['start']->format('g:i A') }}–{{ $event['end']->format('g:i A') }}
+            </p>
+        </div>
+    @endif
     <p class="truncate text-xs {{ $compact ? 'mt-0.5' : 'mt-1' }}">
         {{ $event['label'] }}
         @if (! $isAppointment && ! $event['published'])
