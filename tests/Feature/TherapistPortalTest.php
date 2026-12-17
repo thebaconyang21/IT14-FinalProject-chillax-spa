@@ -86,6 +86,69 @@ class TherapistPortalTest extends TestCase
             ->assertDontSee('Calendar Other Customer');
     }
 
+    public function test_therapist_dashboard_summarizes_own_shift_status_next_appointment_and_request_counts(): void
+    {
+        $this->travelTo('2026-11-27 12:00:00');
+        [$user, $therapist] = $this->createLinkedTherapistUser();
+        $otherTherapist = Therapist::create(['therapist_name' => 'Dashboard Other Therapist']);
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        TherapistSchedule::create([
+            'therapist_id' => $therapist->id,
+            'schedule_date' => '2026-11-27',
+            'shift_type' => 'afternoon',
+            'start_time' => '11:00:00',
+            'end_time' => '16:00:00',
+        ]);
+        $ownUpcoming = $this->createAppointment($therapist, $cashier, 'confirmed', 'Dashboard Own Customer');
+        $ownUpcoming->update([
+            'appointment_date' => '2026-11-28',
+            'appointment_time' => '13:00:00',
+        ]);
+        $otherUpcoming = $this->createAppointment($otherTherapist, $cashier, 'confirmed', 'Dashboard Private Customer');
+        $otherUpcoming->update(['appointment_date' => '2026-11-28']);
+
+        foreach (['pending', 'approved'] as $status) {
+            $therapist->scheduleRequests()->create([
+                'user_id' => $user->id,
+                'requested_date' => '2026-11-28',
+                'request_type' => 'day_off',
+                'reason' => 'Dashboard test',
+                'status' => $status,
+            ]);
+        }
+
+        $this->actingAs($user)->get(route('therapist.portal'))
+            ->assertOk()
+            ->assertSee('11:00 AM–4:00 PM')
+            ->assertSee('Current status')
+            ->assertSee('Available')
+            ->assertSee('Next appointment')
+            ->assertSee('Dashboard Own Customer')
+            ->assertSee('1 pending')
+            ->assertSee('1 approved')
+            ->assertSee('View weekly overview')
+            ->assertDontSee('Dashboard Private Customer');
+    }
+
+    public function test_therapist_history_includes_their_past_cancelled_appointments_and_excludes_other_therapists(): void
+    {
+        $this->travelTo('2026-11-27 12:00:00');
+        [$user, $therapist] = $this->createLinkedTherapistUser();
+        $otherTherapist = Therapist::create(['therapist_name' => 'History Other Therapist']);
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $ownHistory = $this->createAppointment($therapist, $cashier, 'cancelled', 'My Cancelled Customer');
+        $ownHistory->update(['appointment_date' => '2026-11-26']);
+        $otherHistory = $this->createAppointment($otherTherapist, $cashier, 'completed', 'Private History Customer');
+        $otherHistory->update(['appointment_date' => '2026-11-26']);
+
+        $this->actingAs($user)->get(route('therapist.portal'))
+            ->assertOk()
+            ->assertSee('Completed Appointment History')
+            ->assertSee('My Cancelled Customer')
+            ->assertSee('Cancelled')
+            ->assertDontSee('Private History Customer');
+    }
+
     public function test_therapist_can_start_and_finish_only_their_own_session(): void
     {
         [$user, $therapist] = $this->createLinkedTherapistUser();
