@@ -92,9 +92,12 @@
                     <div class="min-w-0">
                         <p class="text-sm font-semibold text-ink">{{ $scheduleRequest->therapist->therapist_name }} · {{ $scheduleRequest->requested_date->format('M j, Y') }}</p>
                         <p class="mt-1 text-xs text-ink/65">
-                            {{ $scheduleRequest->request_type === 'day_off' ? 'Day off request' : 'Shift change request' }}
+                            {{ $scheduleRequest->request_type === 'day_off' ? 'Day off request' : ($scheduleRequest->request_type === 'availability_change' ? 'Availability change request' : 'Shift change request') }}
                             @if ($scheduleRequest->requested_shift)
                                 · {{ config("therapist.shifts.{$scheduleRequest->requested_shift}.label") }}
+                            @endif
+                            @if ($scheduleRequest->requested_start_time)
+                                · {{ \Illuminate\Support\Carbon::parse($scheduleRequest->requested_start_time)->format('g:i A') }}–{{ \Illuminate\Support\Carbon::parse($scheduleRequest->requested_end_time)->format('g:i A') }}
                             @endif
                             · {{ $scheduleRequest->reason }}
                         </p>
@@ -105,6 +108,7 @@
                                 @csrf
                                 @method('PATCH')
                                 <input type="hidden" name="decision" value="{{ $decision }}">
+                                <input type="text" name="review_note" maxlength="500" aria-label="Review note" placeholder="Optional note" class="w-32 rounded-lg border border-maroon/15 px-2 py-2 text-xs">
                                 <button type="submit" class="rounded-lg px-3 py-2 text-xs font-semibold {{ $decision === 'approve' ? 'bg-emerald-700 text-white hover:bg-emerald-800' : 'border border-red-200 text-red-700 hover:bg-red-50' }}">{{ $label }}</button>
                             </form>
                         @endforeach

@@ -143,6 +143,7 @@ class TherapistPortalController extends Controller
             $calendarDays[] = $day->copy();
         }
         $scheduleRequests = $therapist->scheduleRequests()
+            ->with('reviewer:id,name')
             ->latest('id')
             ->limit(20)
             ->get();

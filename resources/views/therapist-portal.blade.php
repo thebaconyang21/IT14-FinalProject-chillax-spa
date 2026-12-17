@@ -366,7 +366,7 @@
     <section class="mb-6 overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" aria-labelledby="schedule-request-heading">
         <div class="border-b border-maroon/10 px-5 py-4 dark:border-slate-700">
             <h2 id="schedule-request-heading" class="text-base font-semibold text-ink dark:text-white">Schedule Change Requests</h2>
-            <p class="mt-1 text-xs text-ink/55 dark:text-slate-400">Request a day off or a move to the other shift. Changes take effect after administrator approval.</p>
+            <p class="mt-1 text-xs text-ink/55 dark:text-slate-400">Request a day off, shift change, or different available hours. Changes take effect after administrator approval.</p>
         </div>
         <form method="POST" action="{{ route('therapist.portal.schedule-requests.store') }}" class="grid gap-3 border-b border-maroon/10 bg-cream/40 p-5 sm:grid-cols-2 dark:border-slate-700 dark:bg-slate-800/60">
             @csrf
@@ -379,6 +379,7 @@
                 <select id="schedule-request-type" name="request_type" required class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:bg-slate-900 dark:text-white">
                     <option value="day_off" @selected(old('request_type') === 'day_off')>Request a day off</option>
                     <option value="shift_change" @selected(old('request_type') === 'shift_change')>Request a shift change</option>
+                    <option value="availability_change" @selected(old('request_type') === 'availability_change')>Request different available hours</option>
                 </select>
             </label>
             <label id="requested-shift-field" class="hidden text-xs font-semibold text-ink/70 dark:text-slate-300">
@@ -388,6 +389,10 @@
                     <option value="evening" @selected(old('requested_shift') === 'evening')>Evening shift</option>
                 </select>
             </label>
+            <div id="requested-hours-field" class="hidden grid grid-cols-2 gap-3">
+                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Available from<input name="requested_start_time" type="time" value="{{ old('requested_start_time') }}" class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:bg-slate-900 dark:text-white"></label>
+                <label class="text-xs font-semibold text-ink/70 dark:text-slate-300">Available until<input name="requested_end_time" type="time" value="{{ old('requested_end_time') }}" class="mt-1 h-10 w-full rounded-lg border border-maroon/15 bg-white px-3 text-sm text-ink dark:border-slate-600 dark:bg-slate-900 dark:text-white"></label>
+            </div>
             <label class="text-xs font-semibold text-ink/70 dark:text-slate-300 sm:col-span-2">
                 Reason
                 <textarea name="reason" rows="2" maxlength="1000" required class="mt-1 w-full rounded-lg border border-maroon/15 bg-white px-3 py-2 text-sm text-ink dark:border-slate-600 dark:bg-slate-900 dark:text-white">{{ old('reason') }}</textarea>
@@ -401,14 +406,20 @@
                 <article class="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
                     <div>
                         <p class="text-sm font-semibold text-ink dark:text-white">
-                            {{ $scheduleRequest->request_type === 'day_off' ? 'Day off' : 'Shift change' }} · {{ $scheduleRequest->requested_date->format('M j, Y') }}
+                            {{ $scheduleRequest->request_type === 'day_off' ? 'Day off' : ($scheduleRequest->request_type === 'availability_change' ? 'Availability change' : 'Shift change') }} · {{ $scheduleRequest->requested_date->format('M j, Y') }}
                             @if ($scheduleRequest->requested_shift)
                                 · {{ config("therapist.shifts.{$scheduleRequest->requested_shift}.label") }}
+                            @endif
+                            @if ($scheduleRequest->requested_start_time)
+                                · {{ \Illuminate\Support\Carbon::parse($scheduleRequest->requested_start_time)->format('g:i A') }}–{{ \Illuminate\Support\Carbon::parse($scheduleRequest->requested_end_time)->format('g:i A') }}
                             @endif
                         </p>
                         <p class="mt-1 text-xs text-ink/60 dark:text-slate-400">{{ $scheduleRequest->reason }}</p>
                         @if ($scheduleRequest->review_note)
                             <p class="mt-1 text-xs text-ink/60 dark:text-slate-400">Administrator note: {{ $scheduleRequest->review_note }}</p>
+                        @endif
+                        @if ($scheduleRequest->reviewed_at)
+                            <p class="mt-1 text-xs text-ink/50 dark:text-slate-500">Reviewed {{ $scheduleRequest->reviewed_at->format('M j, Y g:i A') }}@if ($scheduleRequest->reviewer) by {{ $scheduleRequest->reviewer->name }}@endif</p>
                         @endif
                     </div>
                     <div class="flex items-center gap-2">
@@ -550,8 +561,10 @@
     <script>
         const requestType = document.getElementById('schedule-request-type');
         const requestedShift = document.getElementById('requested-shift-field');
+        const requestedHours = document.getElementById('requested-hours-field');
         const updateRequestedShiftVisibility = () => {
             requestedShift.classList.toggle('hidden', requestType.value !== 'shift_change');
+            requestedHours.classList.toggle('hidden', requestType.value !== 'availability_change');
         };
         requestType.addEventListener('change', updateRequestedShiftVisibility);
         updateRequestedShiftVisibility();

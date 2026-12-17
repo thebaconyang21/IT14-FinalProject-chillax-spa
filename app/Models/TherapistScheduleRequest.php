@@ -13,6 +13,8 @@ class TherapistScheduleRequest extends Model
         'requested_date',
         'request_type',
         'requested_shift',
+        'requested_start_time',
+        'requested_end_time',
         'reason',
         'status',
         'reviewed_by',
