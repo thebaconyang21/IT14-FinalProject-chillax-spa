@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Appointment;
 use App\Models\Service;
 use App\Models\Therapist;
 use App\Models\TherapistSchedule;
@@ -41,7 +42,10 @@ class AppointmentScheduler
     ): bool {
         $date = Carbon::parse($date)->toDateString();
         if ($this->isBlocked($therapist, $date, $start, $end)
-            || ! $this->fitsSchedule($therapist, $date, $start, $end)) {
+            || ! $this->fitsSchedule($therapist, $date, $start, $end)
+            || ($date === Carbon::now('Asia/Manila')->toDateString()
+                && $therapist->availability_status === 'in_service'
+                && ! $this->hasInServiceAppointment($therapist, $date))) {
             return false;
         }
 
@@ -58,6 +62,12 @@ class AppointmentScheduler
         $date = Carbon::parse($date)->toDateString();
 
         if ($this->hasAppointmentOverlap($therapist, $date, $start, $end, $ignoreAppointmentId)) {
+            return 'booked';
+        }
+
+        if ($date === Carbon::now('Asia/Manila')->toDateString()
+            && $therapist->availability_status === 'in_service'
+            && ! $this->hasInServiceAppointment($therapist, $date)) {
             return 'booked';
         }
 
@@ -161,6 +171,21 @@ class AppointmentScheduler
         return false;
     }
 
+    private function hasInServiceAppointment(Therapist $therapist, string $date): bool
+    {
+        $appointments = $therapist->relationLoaded('appointments')
+            ? $therapist->appointments
+            : $therapist->appointments()
+                ->whereDate('appointment_date', $date)
+                ->where('appointment_status', 'in_service')
+                ->get();
+
+        return $appointments->contains(function (Appointment $appointment) use ($date): bool {
+            return $appointment->appointment_status === 'in_service'
+                && Carbon::parse($appointment->appointment_date)->toDateString() === $date;
+        });
+    }
+
     /**
      * @return Collection<int, Therapist>
      */
@@ -177,7 +202,7 @@ class AppointmentScheduler
         $therapists = Therapist::query()
             ->active()
             ->when($date === Carbon::now('Asia/Manila')->toDateString(), function (Builder $query): void {
-                $query->whereNotIn('availability_status', ['off_duty', 'in_service']);
+                $query->where('availability_status', '!=', 'off_duty');
             })
             ->with([
                 'recurringAvailabilities',
