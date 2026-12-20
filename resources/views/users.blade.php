@@ -99,11 +99,12 @@
                                         <form method="POST" action="{{ route('users.toggle', $user) }}">
                                             @csrf
                                             @method('PATCH')
-                                            <x-action-button type="submit" icon="{{ $user->is_active ? 'toggle-off' : 'toggle-on' }}" variant="{{ $user->is_active ? 'amber' : 'emerald' }}">{{ $user->is_active ? 'Deactivate User' : 'Activate User' }}</x-action-button>
+                                            @if ($user->is_active)
+                                                <x-action-button type="button" icon="toggle-off" variant="amber" data-user-action="deactivate" data-user-name="{{ $user->name }}">Deactivate User</x-action-button>
+                                            @else
+                                                <x-action-button type="submit" icon="toggle-on" variant="emerald">Activate User</x-action-button>
+                                            @endif
                                         </form>
-                                        @if ($user->is_active)
-                                            <x-action-button icon="archive" variant="danger" data-user-action="delete" data-delete-url="{{ route('users.destroy', $user) }}" data-delete-name="{{ $user->name }}">Confirm Deactivation</x-action-button>
-                                        @endif
                                     @endif
                                 </div>
                             </td>
@@ -218,32 +219,31 @@
         </section>
     </div>
 
-    <div id="delete-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink/60 p-4" aria-hidden="true">
-        <section class="w-full max-w-md rounded-2xl border border-red-100 bg-white p-5 shadow-2xl sm:p-6" role="alertdialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div id="deactivate-user-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink/60 p-4" aria-hidden="true">
+        <section class="w-full max-w-md rounded-2xl border border-red-100 bg-white p-5 shadow-2xl sm:p-6" role="alertdialog" aria-modal="true" aria-labelledby="deactivate-user-modal-title" aria-describedby="deactivate-user-modal-description">
             <div class="flex h-11 w-11 items-center justify-center rounded-full bg-red-50 text-red-700">
                 <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/></svg>
             </div>
-            <h2 id="delete-modal-title" class="mt-4 text-lg font-semibold text-ink">Deactivate User</h2>
-            <p class="mt-2 text-sm leading-relaxed text-ink/65">Deactivate <strong id="delete-user-name" class="text-ink"></strong>? This prevents sign-in while preserving the user&apos;s history.</p>
-            <form id="delete-form" method="POST" action="{{ route('users') }}" class="mt-6 flex justify-end gap-3">
-                @csrf
-                @method('DELETE')
-                <button id="cancel-delete" type="button" class="min-h-10 rounded-lg border border-maroon/15 px-4 text-sm font-medium text-ink transition hover:bg-maroon/5">Cancel</button>
-                <button type="submit" class="min-h-10 rounded-lg bg-red-700 px-4 text-sm font-semibold text-white transition hover:bg-red-800">Deactivate</button>
-            </form>
+            <h2 id="deactivate-user-modal-title" class="mt-4 text-lg font-semibold text-ink">Deactivate User?</h2>
+            <p id="deactivate-user-modal-description" class="mt-2 text-sm leading-relaxed text-ink/65">Are you sure you want to deactivate <strong id="deactivate-user-name" class="text-ink"></strong>? They will no longer be able to sign in, and their history will be preserved.</p>
+            <div class="mt-6 flex justify-end gap-3">
+                <button id="cancel-deactivate-user" type="button" class="min-h-10 rounded-lg border border-maroon/15 px-4 text-sm font-medium text-ink transition hover:bg-maroon/5">Cancel</button>
+                <button id="confirm-deactivate-user" type="button" class="min-h-10 rounded-lg bg-red-700 px-4 text-sm font-semibold text-white transition hover:bg-red-800">Deactivate User</button>
+            </div>
         </section>
     </div>
 
     <script>
         const userModal = document.getElementById('user-modal');
-        const deleteModal = document.getElementById('delete-modal');
+        const deactivateUserModal = document.getElementById('deactivate-user-modal');
         const userForm = document.getElementById('user-form');
         const roleSelect = document.getElementById('user-role');
         const therapistProfileField = document.getElementById('therapist-profile-field');
         const therapistProfileSelect = document.getElementById('therapist-profile');
         const updateUrlTemplate = @js(route('users.update', ['user' => '__USER__']));
-        const deleteForm = document.getElementById('delete-form');
         const currentUserId = @js(auth()->id());
+        let pendingDeactivationForm = null;
+        let deactivationTrigger = null;
 
         function setModal(modal, isOpen) {
             modal.classList.toggle('hidden', !isOpen);
@@ -381,25 +381,38 @@
             });
         });
 
-        document.querySelectorAll('[data-user-action="delete"]').forEach((button) => {
+        document.querySelectorAll('[data-user-action="deactivate"]').forEach((button) => {
             button.addEventListener('click', () => {
-                document.getElementById('delete-user-name').textContent = button.dataset.deleteName;
-                deleteForm.action = button.dataset.deleteUrl;
-                setModal(deleteModal, true);
+                pendingDeactivationForm = button.closest('form');
+                deactivationTrigger = button;
+                document.getElementById('deactivate-user-name').textContent = button.dataset.userName;
+                setModal(deactivateUserModal, true);
+                document.getElementById('cancel-deactivate-user').focus();
             });
         });
 
-        document.getElementById('cancel-delete').addEventListener('click', () => setModal(deleteModal, false));
-        deleteModal.addEventListener('click', (event) => {
-            if (event.target === deleteModal) {
-                setModal(deleteModal, false);
+        function closeDeactivationModal() {
+            setModal(deactivateUserModal, false);
+            pendingDeactivationForm = null;
+            deactivationTrigger?.focus();
+        }
+
+        document.getElementById('cancel-deactivate-user').addEventListener('click', closeDeactivationModal);
+        deactivateUserModal.addEventListener('click', (event) => {
+            if (event.target === deactivateUserModal) {
+                closeDeactivationModal();
             }
+        });
+        document.getElementById('confirm-deactivate-user').addEventListener('click', () => {
+            const form = pendingDeactivationForm;
+            closeDeactivationModal();
+            form?.requestSubmit();
         });
 
         const handleUserKeydown = (event) => {
             if (event.key === 'Escape') {
                 setModal(userModal, false);
-                setModal(deleteModal, false);
+                closeDeactivationModal();
             }
         };
         document.addEventListener('keydown', handleUserKeydown);
