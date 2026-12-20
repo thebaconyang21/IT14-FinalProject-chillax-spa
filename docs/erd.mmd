@@ -1,0 +1,168 @@
+erDiagram
+    USERS ||--o{ APPOINTMENTS : creates
+    USERS ||--o{ TRANSACTIONS : processes
+    USERS ||--o{ THERAPIST_SCHEDULE_REQUESTS : submits
+    USERS o|--o{ THERAPIST_SCHEDULE_REQUESTS : reviews
+    USERS o|--o| THERAPISTS : linked_login
+
+    CUSTOMERS ||--o{ APPOINTMENTS : books
+    CUSTOMERS ||--o{ TRANSACTIONS : pays
+    THERAPISTS ||--o{ APPOINTMENTS : provides
+    SERVICES ||--o{ APPOINTMENTS : selected_for
+
+    APPOINTMENTS ||--o{ APPOINTMENT_ADDONS : includes
+    ADDONS ||--o{ APPOINTMENT_ADDONS : selected_as
+    APPOINTMENTS ||--o| TRANSACTIONS : checked_out_as
+    TRANSACTIONS ||--|{ TRANSACTION_DETAILS : contains
+    SERVICES ||--o{ TRANSACTION_DETAILS : sold_as
+    THERAPISTS ||--o{ TRANSACTION_DETAILS : performed_by
+    TRANSACTION_DETAILS ||--o{ DETAIL_ADDONS : includes
+    ADDONS ||--o{ DETAIL_ADDONS : sold_as
+    TRANSACTION_DETAILS ||--o| COMMISSIONS : earns
+    THERAPISTS ||--o{ COMMISSIONS : receives
+
+    THERAPISTS ||--o{ THERAPIST_SCHEDULES : works
+    SHIFT_TYPES o|--o{ THERAPIST_SCHEDULES : classifies
+    THERAPIST_SCHEDULES ||--o| THERAPIST_AVAILABILITIES : has_override
+    THERAPISTS ||--o{ THERAPIST_RECURRING_AVAILABILITIES : repeats
+    THERAPISTS ||--o{ THERAPIST_SCHEDULE_REQUESTS : requests_for
+    SHIFT_TYPES o|--o{ THERAPIST_SCHEDULE_REQUESTS : requested_shift
+
+    USERS {
+        bigint id PK
+        string name
+        string username UK
+        string email UK_nullable
+        string role
+        boolean is_active
+        timestamp deleted_at_nullable
+    }
+    CUSTOMERS {
+        bigint id PK
+        string customer_name
+        string contact_number_nullable
+        timestamp deleted_at_nullable
+    }
+    THERAPISTS {
+        bigint id PK
+        bigint user_id FK_UK_nullable
+        string therapist_name
+        string contact_number_nullable
+        string availability_status
+        boolean is_active
+    }
+    SERVICES {
+        bigint id PK
+        string service_name
+        int duration_minutes
+        decimal happy_hour_price_nullable
+        decimal regular_price_nullable
+        boolean is_combo
+        boolean is_active
+    }
+    ADDONS {
+        bigint id PK
+        string addon_name
+        decimal price
+        boolean is_active
+        timestamp deleted_at_nullable
+    }
+    APPOINTMENTS {
+        bigint id PK
+        bigint customer_id FK
+        bigint therapist_id FK
+        bigint service_id FK
+        bigint user_id FK
+        date appointment_date
+        time appointment_time
+        string appointment_type
+        decimal reserved_price
+        string appointment_status
+        timestamp actual_ended_at_nullable
+    }
+    APPOINTMENT_ADDONS {
+        bigint appointment_id PK_FK
+        bigint addon_id PK_FK
+        decimal addon_price_snapshot_nullable
+        boolean is_included
+    }
+    TRANSACTIONS {
+        bigint id PK
+        bigint customer_id FK
+        bigint appointment_id FK_UK_nullable
+        bigint user_id FK
+        datetime transaction_date
+        decimal total_amount
+        decimal amount_paid
+        decimal change_amount
+        string payment_method
+        string payment_status
+    }
+    TRANSACTION_DETAILS {
+        bigint id PK
+        bigint transaction_id FK
+        bigint service_id FK
+        bigint therapist_id FK
+        string service_name_snapshot_nullable
+        decimal service_price
+        int quantity
+        decimal subtotal
+    }
+    DETAIL_ADDONS {
+        bigint id PK
+        bigint transaction_detail_id FK
+        bigint addon_id FK
+        string addon_name_snapshot_nullable
+        decimal addon_price
+    }
+    COMMISSIONS {
+        bigint id PK
+        bigint therapist_id FK
+        bigint transaction_detail_id FK_UK
+        decimal commission_amount
+        date commission_date
+    }
+    SHIFT_TYPES {
+        bigint id PK
+        string code UK
+        string label
+        time start_time
+        time end_time
+        int therapist_limit
+    }
+    THERAPIST_SCHEDULES {
+        bigint id PK
+        bigint therapist_id FK
+        string shift_type FK_nullable
+        date schedule_date
+        time start_time
+        time end_time
+        timestamp published_at_nullable
+        timestamp deleted_at_nullable
+    }
+    THERAPIST_AVAILABILITIES {
+        bigint id PK
+        bigint therapist_schedule_id FK_UK
+        time start_time
+        time end_time
+    }
+    THERAPIST_RECURRING_AVAILABILITIES {
+        bigint id PK
+        bigint therapist_id FK
+        int day_of_week
+        time start_time
+        time end_time
+        unique therapist_id_day_of_week
+    }
+    THERAPIST_SCHEDULE_REQUESTS {
+        bigint id PK
+        bigint therapist_id FK
+        bigint user_id FK
+        bigint reviewed_by FK_nullable
+        date requested_date
+        string request_type
+        string requested_shift FK_nullable
+        time requested_start_time_nullable
+        time requested_end_time_nullable
+        string status
+    }
