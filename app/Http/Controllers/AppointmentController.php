@@ -521,6 +521,7 @@ class AppointmentController extends Controller
                 'after_or_equal:'.Carbon::now('Asia/Manila')->toDateString(),
             ],
             'appointment_time' => ['required', 'date_format:H:i'],
+            'include_current_status' => ['sometimes', 'boolean'],
         ]);
         $service = Service::query()->active()->findOrFail($validated['service_id']);
         $date = $validated['appointment_date'];
@@ -546,16 +547,50 @@ class AppointmentController extends Controller
             ->orderBy('therapist_name')
             ->get();
 
-        return response()->json(
-            $therapists->map(function (Therapist $therapist) use ($date, $start, $end, $labels): array {
-                $status = $this->scheduler->availabilityStatus($therapist, $date, $start, $end);
+        $slotCanBeBooked = $start->format('H:i') >= Carbon::now('Asia/Manila')->format('H:i')
+            && $this->isWithinOperatingHours($service, $date, $validated['appointment_time']);
+        $includeCurrentStatus = (bool) ($validated['include_current_status'] ?? false);
 
-                return [
+        return response()->json(
+            $therapists->map(function (Therapist $therapist) use ($date, $start, $end, $labels, $slotCanBeBooked, $includeCurrentStatus): array {
+                $status = $slotCanBeBooked
+                    ? $this->scheduler->availabilityStatus($therapist, $date, $start, $end)
+                    : 'unavailable';
+                $inServiceEnd = $therapist->appointments
+                    ->where('appointment_status', 'in_service')
+                    ->map(function (Appointment $appointment): Carbon {
+                        $appointmentStart = Carbon::parse(
+                            Carbon::parse($appointment->appointment_date)->toDateString().' '.$appointment->appointment_time,
+                            'Asia/Manila',
+                        );
+
+                        return $appointment->actual_ended_at?->copy()->timezone('Asia/Manila')
+                            ?? $appointmentStart->addMinutes((int) $appointment->service->duration);
+                    })
+                    ->filter(fn (Carbon $availableAt): bool => $availableAt->gt(Carbon::now('Asia/Manila')))
+                    ->sortBy(fn (Carbon $availableAt): int => $availableAt->getTimestamp())
+                    ->last();
+                $currentStatusLabels = [
+                    'available' => 'Available',
+                    'in_service' => 'In Service',
+                    'off_duty' => 'Off Duty',
+                ];
+
+                $availability = [
                     'id' => $therapist->id,
                     'name' => $therapist->therapist_name,
                     'status' => $status,
                     'status_label' => $labels[$status],
                 ];
+
+                if ($includeCurrentStatus) {
+                    $availability['current_status_label'] = $currentStatusLabels[$therapist->availability_status] ?? 'Unavailable';
+                    $availability['in_service_until'] = $therapist->availability_status === 'in_service' && $inServiceEnd !== null
+                        ? $inServiceEnd->format('g:i A')
+                        : null;
+                }
+
+                return $availability;
             })->values()
         );
     }
@@ -647,7 +682,7 @@ class AppointmentController extends Controller
         }
 
         if ($date === Carbon::now('Asia/Manila')->toDateString()
-            && in_array($therapist->availability_status, ['off_duty', 'in_service'], true)) {
+            && $therapist->availability_status === 'off_duty') {
             throw ValidationException::withMessages([
                 'therapist_id' => 'This therapist is not available at the selected date and time.',
             ]);
@@ -705,7 +740,7 @@ class AppointmentController extends Controller
             ]);
         }
 
-        if (in_array($therapist->availability_status, ['off_duty', 'in_service'], true)
+        if ($therapist->availability_status === 'off_duty'
             || ! $this->scheduler->therapistIsFree($therapist, $date, $start, $end)) {
             throw ValidationException::withMessages([
                 'therapist_id' => 'This therapist is not available for a walk-in appointment.',
