@@ -132,13 +132,15 @@
                     @if (in_array($appointment->appointment_status, ['arrived', 'in_service']))
                         <x-action-button icon="clock" variant="amber" data-end-early>End Session Early</x-action-button>
                     @endif
-                    <x-action-button icon="cancel" variant="danger" data-cancel :disabled="in_array($appointment->appointment_status, ['service_finished', 'completed', 'cancelled'])">Cancel Appointment</x-action-button>
+                    @if (in_array($appointment->appointment_status, ['pending', 'confirmed', 'arrived', 'in_service']))
+                        <x-action-button icon="cancel" variant="danger" data-cancel>Cancel Appointment</x-action-button>
+                        <form class="hidden" data-cancel-form method="POST" action="{{ route('appointments.status', $appointment) }}">
+                            @csrf
+                            @method('PATCH')
+                            <input name="status" value="cancelled">
+                        </form>
+                    @endif
                 </div>
-                <form class="hidden" data-cancel-form method="POST" action="{{ route('appointments.status', $appointment) }}">
-                    @csrf
-                    @method('PATCH')
-                    <input name="status" value="cancelled">
-                </form>
             </td>
         </tr>
     @empty<tr><td colspan="7" class="px-4 py-10 text-center text-ink/55">No appointments found.</td></tr>@endforelse

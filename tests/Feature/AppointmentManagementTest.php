@@ -757,6 +757,35 @@ class AppointmentManagementTest extends TestCase
         $this->assertSame('available', $therapist->availability_status);
     }
 
+    public function test_completed_and_terminal_appointments_do_not_show_a_cancel_action(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $customer = Customer::create(['customer_name' => 'Finished Appointment Customer']);
+        $service = $this->createService();
+        $therapist = $this->createTherapist();
+
+        foreach (['completed', 'service_finished', 'cancelled'] as $status) {
+            $appointment = $this->createAppointment(
+                $customer,
+                $therapist,
+                $service,
+                $cashier,
+                '2026-11-27',
+                '11:00:00',
+                $status,
+            );
+
+            $this->actingAs($cashier)->get(route('appointments', [
+                'date' => '2026-11-27',
+                'status' => $status,
+            ]))->assertOk()
+                ->assertSee(ucwords(str_replace('_', ' ', $status)))
+                ->assertDontSee('data-cancel=""', false);
+
+            $appointment->delete();
+        }
+    }
+
     public function test_cancelling_a_pending_appointment_does_not_release_another_in_service_appointment(): void
     {
         $cashier = User::factory()->create(['role' => 'cashier']);
