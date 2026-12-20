@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Customer;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -13,6 +14,7 @@ class StyledEditConfirmationTest extends TestCase
     public function test_record_edit_forms_use_the_shared_styled_confirmation_modal(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
+        Customer::create(['customer_name' => 'Confirmation Test Customer']);
 
         $pages = [
             route('customers') => 'id="customer-form"',
