@@ -72,7 +72,7 @@
                     <section class="min-h-60 bg-white p-3 {{ $dateKey === $today ? 'ring-2 ring-inset ring-gold' : '' }}" aria-label="{{ $day->format('l, F j') }}">
                         <a href="{{ route('therapist-schedule-calendar', ['view' => 'day', 'date' => $dateKey]) }}" class="text-sm font-semibold text-ink hover:text-maroon">{{ $day->format('D j') }}</a>
                         @forelse ($dayEvents as $event)
-                            <x-schedule-calendar-event :event="$event" class="mt-2" />
+                            <x-schedule-calendar-event :event="$event" :stacked-time="true" class="mt-2" />
                         @empty
                             <p class="mt-3 text-xs text-ink/45">No shifts or appointments</p>
                         @endforelse
