@@ -1,4 +1,4 @@
-@props(['event', 'compact' => false, 'stackedTime' => false])
+@props(['event', 'compact' => false])
 
 @php
     $isAppointment = $event['type'] === 'appointment';
@@ -28,27 +28,6 @@
             {{ $event['start']->format('g:i A') }}–{{ $event['end']->format('g:i A') }}
             · {{ $event['therapist'] }}
         </p>
-    @elseif ($stackedTime)
-        <div class="flex min-w-0 items-start justify-between gap-2">
-            <div class="min-w-0">
-                <p class="truncate text-xs font-semibold">{{ $event['therapist'] }}</p>
-                <p class="mt-1 truncate text-xs">
-                    {{ $event['label'] }}
-                    @if (! $isAppointment && ! $event['published'])
-                        · Draft
-                    @elseif ($isAppointment)
-                        · {{ str($event['status'])->replace('_', ' ')->title() }}
-                    @endif
-                </p>
-                @if ($isAppointment)
-                    <p class="mt-1 truncate text-xs text-ink/65">{{ $event['customer'] }}</p>
-                @endif
-            </div>
-            <time class="shrink-0 text-right text-[10px] font-semibold leading-tight tabular-nums" datetime="{{ $event['start']->toIso8601String() }}">
-                <span class="block">{{ $event['start']->format('g:i A') }}</span>
-                <span class="mt-0.5 block font-medium opacity-75">to {{ $event['end']->format('g:i A') }}</span>
-            </time>
-        </div>
     @else
         <div class="flex min-w-0 items-center justify-between gap-2 text-xs font-semibold">
             <p class="truncate">{{ $event['therapist'] }}</p>
@@ -57,17 +36,15 @@
             </p>
         </div>
     @endif
-    @if (! $stackedTime)
-        <p class="truncate text-xs {{ $compact ? 'mt-0.5' : 'mt-1' }}">
-            {{ $event['label'] }}
-            @if (! $isAppointment && ! $event['published'])
-                · Draft
-            @elseif ($isAppointment)
-                · {{ str($event['status'])->replace('_', ' ')->title() }}
-            @endif
-        </p>
-    @endif
-    @if ($isAppointment && ! $compact && ! $stackedTime)
+    <p class="truncate text-xs {{ $compact ? 'mt-0.5' : 'mt-1' }}">
+        {{ $event['label'] }}
+        @if (! $isAppointment && ! $event['published'])
+            · Draft
+        @elseif ($isAppointment)
+            · {{ str($event['status'])->replace('_', ' ')->title() }}
+        @endif
+    </p>
+    @if ($isAppointment && ! $compact)
         <p class="mt-1 truncate text-xs text-ink/65">{{ $event['customer'] }}</p>
     @endif
     <div role="tooltip" class="pointer-events-none absolute left-0 top-full z-50 mt-2 hidden w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-maroon/15 bg-white p-3 text-left text-ink shadow-xl group-hover:block group-focus:block dark:border-slate-600 dark:bg-slate-900 dark:text-white">

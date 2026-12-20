@@ -63,21 +63,37 @@
                 @endforeach
             </div>
         @elseif ($view === 'week')
-            <div class="grid gap-px bg-maroon/10 md:grid-cols-7">
-                @foreach ($calendarDays as $day)
-                    @php
-                        $dateKey = $day->toDateString();
-                        $dayEvents = $eventsByDate->get($dateKey, collect());
-                    @endphp
-                    <section class="min-h-60 bg-white p-3 {{ $dateKey === $today ? 'ring-2 ring-inset ring-gold' : '' }}" aria-label="{{ $day->format('l, F j') }}">
-                        <a href="{{ route('therapist-schedule-calendar', ['view' => 'day', 'date' => $dateKey]) }}" class="text-sm font-semibold text-ink hover:text-maroon">{{ $day->format('D j') }}</a>
-                        @forelse ($dayEvents as $event)
-                            <x-schedule-calendar-event :event="$event" :stacked-time="true" class="mt-2" />
-                        @empty
-                            <p class="mt-3 text-xs text-ink/45">No shifts or appointments</p>
-                        @endforelse
-                    </section>
-                @endforeach
+            @php
+                $firstCalendarHour = (int) \Illuminate\Support\Carbon::parse(config('spa.operating_hours.start'))->format('G');
+                $lastCalendarHour = (int) \Illuminate\Support\Carbon::parse(config('spa.operating_hours.end'))->format('G');
+                $calendarHours = range($firstCalendarHour, $lastCalendarHour - 1);
+            @endphp
+            <div class="schedule-week-scroll" aria-label="Weekly schedule by hour">
+                <div class="schedule-week-grid" style="grid-template-rows: auto repeat({{ count($calendarHours) }}, minmax(5rem, auto));">
+                    <div class="schedule-week-heading schedule-week-time-heading">Time</div>
+                    @foreach ($calendarDays as $day)
+                        @php($dateKey = $day->toDateString())
+                        <div class="schedule-week-heading {{ $dateKey === $today ? 'schedule-week-today' : '' }}">
+                            <a href="{{ route('therapist-schedule-calendar', ['view' => 'day', 'date' => $dateKey]) }}" class="text-sm font-semibold text-ink hover:text-maroon">{{ $day->format('D j') }}</a>
+                        </div>
+                    @endforeach
+
+                    @foreach ($calendarHours as $hour)
+                        <div class="schedule-week-time">{{ \Illuminate\Support\Carbon::createFromTime($hour)->format('g:i A') }}</div>
+                        @foreach ($calendarDays as $day)
+                            @php
+                                $dateKey = $day->toDateString();
+                                $hourEvents = $eventsByDate->get($dateKey, collect())
+                                    ->filter(fn (array $event): bool => $event['start']->hour === $hour);
+                            @endphp
+                            <div class="schedule-week-cell {{ $dateKey === $today ? 'schedule-week-today' : '' }}" aria-label="{{ $day->format('l, F j') }} at {{ \Illuminate\Support\Carbon::createFromTime($hour)->format('g A') }}">
+                                @foreach ($hourEvents as $event)
+                                    <x-schedule-calendar-event :event="$event" class="mb-2 last:mb-0" />
+                                @endforeach
+                            </div>
+                        @endforeach
+                    @endforeach
+                </div>
             </div>
         @else
             @php($dayEvents = $eventsByDate->get($focusDate->toDateString(), collect()))
