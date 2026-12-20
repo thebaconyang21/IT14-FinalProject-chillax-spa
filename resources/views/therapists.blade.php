@@ -245,7 +245,7 @@
                             <td class="px-4 py-4">
                                 <div class="flex items-center justify-end gap-2 whitespace-nowrap">
                                     <x-action-button icon="eye" variant="neutral" data-therapist-action="view">View Details</x-action-button>
-                                    <x-action-button icon="edit" variant="gold" data-therapist-action="edit" data-confirm-edit data-record-name="{{ $therapist->therapist_name }}">Edit Therapist</x-action-button>
+                                    <x-action-button icon="edit" variant="gold" data-therapist-action="edit">Edit Therapist</x-action-button>
                                     <form method="POST" action="{{ route('therapists.toggle', $therapist) }}" @if ($therapist->is_active) data-confirm-delete data-confirm-message="Archive this therapist?" @endif>
                                         @csrf
                                         @method('PATCH')
@@ -371,7 +371,7 @@
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
                 </button>
             </div>
-            <form id="therapist-form" method="POST" action="{{ route('therapists.store') }}" class="space-y-4 p-5 sm:p-6">
+            <form id="therapist-form" method="POST" action="{{ route('therapists.store') }}" data-confirm-edit-save class="space-y-4 p-5 sm:p-6">
                 @csrf
                 <input id="therapist-id" name="therapist_record_id" type="hidden" value="{{ old('therapist_record_id') }}">
                 <div>
@@ -470,6 +470,7 @@
         function openTherapistEditor(therapist = null) {
             modalTrigger = document.activeElement;
             therapistForm.reset();
+            therapistForm.dataset.recordName = therapist?.therapist_name ?? '';
             const therapistId = therapist?.id ?? '';
             document.getElementById('therapist-id').value = therapistId;
             document.getElementById('therapist-modal-title').textContent = therapistId ? 'Edit Therapist' : 'Add Therapist';

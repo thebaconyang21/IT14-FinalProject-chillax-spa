@@ -141,7 +141,7 @@
                                 <td class="px-4 py-4 sm:px-5">
                                     <div class="flex items-center justify-end gap-2 whitespace-nowrap">
                                         <x-action-button icon="eye" variant="neutral" data-customer-action="view">View Details</x-action-button>
-                                        <x-action-button icon="edit" variant="gold" data-customer-action="edit" data-confirm-edit data-record-name="{{ $customer->customer_name }}">Edit Customer</x-action-button>
+                                        <x-action-button icon="edit" variant="gold" data-customer-action="edit">Edit Customer</x-action-button>
                                         <form method="POST" action="{{ route('customers.destroy', $customer) }}" data-confirm-delete data-record-name="{{ $customer->customer_name }}">
                                             @csrf
                                             @method('DELETE')
@@ -250,7 +250,7 @@
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
                 </button>
             </div>
-            <form id="customer-form" method="POST" action="{{ route('customers.store') }}" class="space-y-4 p-5 sm:p-6">
+            <form id="customer-form" method="POST" action="{{ route('customers.store') }}" data-confirm-edit-save class="space-y-4 p-5 sm:p-6">
                 @csrf
                 @method('PUT')
                 <input id="customer-id" name="customer_id" type="hidden" value="{{ old('customer_id') }}">
@@ -363,6 +363,7 @@
 
         function openCustomerEditor(customer = null) {
             customerForm.reset();
+            customerForm.dataset.recordName = customer?.name ?? '';
             document.getElementById('customer-id').value = customer?.id ?? '';
             document.getElementById('customer-modal-title').textContent = customer ? 'Edit Customer' : 'Add Customer';
             document.getElementById('customer-name').value = customer?.name ?? '';

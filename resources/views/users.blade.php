@@ -94,7 +94,7 @@
                             </td>
                             <td class="px-5 py-4">
                                 <div class="flex items-center justify-end gap-2 whitespace-nowrap">
-                                    <x-action-button icon="edit" variant="gold" data-user-action="edit" data-confirm-edit data-record-name="{{ $user->name }}">Edit User</x-action-button>
+                                    <x-action-button icon="edit" variant="gold" data-user-action="edit">Edit User</x-action-button>
                                     @if (! $isCurrentUser)
                                         <form method="POST" action="{{ route('users.toggle', $user) }}">
                                             @csrf
@@ -154,7 +154,7 @@
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
                 </button>
             </div>
-            <form id="user-form" method="POST" action="{{ route('users.store') }}" class="space-y-4 p-5 sm:p-6">
+            <form id="user-form" method="POST" action="{{ route('users.store') }}" data-confirm-edit-save class="space-y-4 p-5 sm:p-6">
                 @csrf
                 @method('PUT')
                 <div id="user-modal-errors" role="alert" class="{{ $errors->any() ? '' : 'hidden' }} rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
@@ -323,6 +323,7 @@
 
         function openUserModal(user = null) {
             userForm.reset();
+            userForm.dataset.recordName = user?.name ?? '';
             document.getElementById('user-modal-errors').classList.add('hidden');
             setPasswordsVisible(false);
             const isEditing = Boolean(user);
