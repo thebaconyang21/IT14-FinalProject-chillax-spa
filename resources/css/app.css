@@ -224,6 +224,61 @@ main:has(.dashboard-card) {
         box-shadow 180ms var(--motion-ease-out);
 }
 
+.schedule-week-scroll {
+    overflow-x: auto;
+}
+
+.schedule-week-grid {
+    display: grid;
+    min-width: 76rem;
+    grid-template-columns: 5.5rem repeat(7, minmax(0, 1fr));
+    gap: 1px;
+    background: rgba(97, 18, 27, 0.1);
+}
+
+.schedule-week-heading,
+.schedule-week-time,
+.schedule-week-cell {
+    min-width: 0;
+    background: #fff;
+}
+
+.schedule-week-heading {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 0.75rem;
+}
+
+.schedule-week-time-heading,
+.schedule-week-time {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    border-right: 1px solid rgba(97, 18, 27, 0.12);
+    color: var(--color-ink);
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.schedule-week-time-heading {
+    z-index: 3;
+}
+
+.schedule-week-time {
+    padding: 0.5rem;
+    text-align: right;
+}
+
+.schedule-week-cell {
+    padding: 0.5rem;
+}
+
+.schedule-week-today {
+    box-shadow: inset 0 0 0 2px var(--color-gold);
+}
+
 .dashboard-stat-value {
     font-variant-numeric: tabular-nums;
 }
