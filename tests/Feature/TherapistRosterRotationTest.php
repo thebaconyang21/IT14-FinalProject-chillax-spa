@@ -165,6 +165,7 @@ class TherapistRosterRotationTest extends TestCase
 
     public function test_only_admins_can_generate_a_roster_and_date_ranges_are_limited(): void
     {
+        $this->travelTo('2026-12-17 08:00:00');
         $cashier = User::factory()->create(['role' => 'cashier']);
         $this->actingAs($cashier)->post(route('therapist-schedules.rotation'), [
             'start_date' => '2026-12-18',

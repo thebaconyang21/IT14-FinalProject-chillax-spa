@@ -21,6 +21,7 @@ class TherapistPortalTest extends TestCase
 
     public function test_therapist_portal_only_shows_the_linked_therapists_shifts_and_appointments(): void
     {
+        $this->travelTo(Carbon::parse('2026-12-14 09:00:00', 'Asia/Manila'));
         [$user, $therapist] = $this->createLinkedTherapistUser();
         $otherTherapist = Therapist::create(['therapist_name' => 'Other Therapist']);
         $cashier = User::factory()->create(['role' => 'cashier']);
