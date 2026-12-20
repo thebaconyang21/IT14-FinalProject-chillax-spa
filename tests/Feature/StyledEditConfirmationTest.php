@@ -30,5 +30,13 @@ class StyledEditConfirmationTest extends TestCase
                 ->assertSee('data-confirm-edit-save', false)
                 ->assertSee('Confirm Edit');
         }
+
+        $this->actingAs($admin)
+            ->get(route('customers'))
+            ->assertOk()
+            ->assertSee('data-confirm-delete', false)
+            ->assertSee('id="edit-confirmation-modal"', false)
+            ->assertSee('Keep Editing')
+            ->assertSee('Confirm Edit');
     }
 }

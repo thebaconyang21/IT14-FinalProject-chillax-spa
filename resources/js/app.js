@@ -574,22 +574,37 @@ const editConfirmationModal = document.getElementById('edit-confirmation-modal')
 const editConfirmationMessage = document.getElementById('edit-confirmation-message');
 const editConfirmationCancel = document.getElementById('edit-confirmation-cancel');
 const editConfirmationConfirm = document.getElementById('edit-confirmation-confirm');
-const confirmedEditForms = new WeakSet();
-let pendingEditForm = null;
-let editConfirmationTrigger = null;
+const approvedConfirmationForms = new WeakSet();
+let pendingConfirmationForm = null;
+let confirmationTrigger = null;
 
 function closeEditConfirmation() {
     editConfirmationModal.classList.add('hidden');
     editConfirmationModal.classList.remove('flex');
     editConfirmationModal.setAttribute('aria-hidden', 'true');
-    pendingEditForm = null;
-    editConfirmationTrigger?.focus();
+    pendingConfirmationForm = null;
+    confirmationTrigger?.focus();
 }
 
-function openEditConfirmation(form, trigger) {
-    pendingEditForm = form;
-    editConfirmationTrigger = trigger;
-    editConfirmationMessage.textContent = `Are you sure you want to edit "${form.dataset.recordName}"?`;
+function openConfirmation(form, trigger, type) {
+    pendingConfirmationForm = form;
+    confirmationTrigger = trigger;
+    const isArchive = type === 'archive';
+    editConfirmationModal.dataset.confirmationType = type;
+    document.getElementById('edit-confirmation-title').textContent = isArchive ? 'Confirm archive' : 'Confirm changes';
+    editConfirmationMessage.textContent = isArchive
+        ? (form.dataset.confirmMessage
+            || (form.dataset.recordName
+                ? `Are you sure you want to delete "${form.dataset.recordName}"? This action cannot be undone.`
+                : 'Are you sure you want to delete this record? This action cannot be undone.'))
+        : `Are you sure you want to edit "${form.dataset.recordName}"?`;
+    editConfirmationConfirm.textContent = isArchive ? 'Archive' : 'Confirm Edit';
+    editConfirmationConfirm.classList.toggle('bg-red-700', isArchive);
+    editConfirmationConfirm.classList.toggle('hover:bg-red-800', isArchive);
+    editConfirmationConfirm.classList.toggle('text-white', isArchive);
+    editConfirmationConfirm.classList.toggle('bg-gold', !isArchive);
+    editConfirmationConfirm.classList.toggle('hover:bg-gold/90', !isArchive);
+    editConfirmationConfirm.classList.toggle('text-maroon', !isArchive);
     editConfirmationModal.classList.remove('hidden');
     editConfirmationModal.classList.add('flex');
     editConfirmationModal.setAttribute('aria-hidden', 'false');
@@ -608,12 +623,12 @@ document.addEventListener('keydown', (event) => {
     }
 });
 editConfirmationConfirm.addEventListener('click', () => {
-    if (!pendingEditForm) {
+    if (!pendingConfirmationForm) {
         return;
     }
 
-    const form = pendingEditForm;
-    confirmedEditForms.add(form);
+    const form = pendingConfirmationForm;
+    approvedConfirmationForms.add(form);
     closeEditConfirmation();
     form.requestSubmit();
 });
@@ -621,15 +636,15 @@ editConfirmationConfirm.addEventListener('click', () => {
 document.addEventListener('submit', (event) => {
     const editForm = event.target.closest('form[data-confirm-edit-save]');
 
-    if (editForm && confirmedEditForms.has(editForm)) {
-        confirmedEditForms.delete(editForm);
+    if (approvedConfirmationForms.has(event.target)) {
+        approvedConfirmationForms.delete(event.target);
         return;
     }
 
     if (editForm?.dataset.recordName) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        openEditConfirmation(editForm, event.submitter);
+        openConfirmation(editForm, event.submitter, 'edit');
         return;
     }
 
@@ -639,13 +654,7 @@ document.addEventListener('submit', (event) => {
         return;
     }
 
-    const message = form.dataset.confirmMessage
-        || (form.dataset.recordName
-            ? `Are you sure you want to delete "${form.dataset.recordName}"? This action cannot be undone.`
-            : 'Are you sure you want to delete this record? This action cannot be undone.');
-
-    if (!window.confirm(message)) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    openConfirmation(form, event.submitter, 'archive');
 }, true);
