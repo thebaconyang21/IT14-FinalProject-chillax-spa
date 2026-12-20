@@ -12,7 +12,7 @@
         <a href="{{ route('therapists') }}" class="inline-flex min-h-10 items-center justify-center rounded-lg border border-maroon/15 px-4 py-2 text-sm font-semibold text-maroon hover:bg-cream">Manage Therapists</a>
     </header>
 
-    <section class="overflow-hidden rounded-xl border border-maroon/10 bg-white shadow-sm" aria-labelledby="calendar-heading">
+    <section class="overflow-visible rounded-xl border border-maroon/10 bg-white shadow-sm" aria-labelledby="calendar-heading">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-maroon/10 px-5 py-4">
             <div>
                 <h2 id="calendar-heading" class="text-base font-semibold text-ink">{{ $periodLabel }}</h2>
