@@ -588,6 +588,12 @@ class AppointmentController extends Controller
                     $availability['in_service_until'] = $therapist->availability_status === 'in_service' && $inServiceEnd !== null
                         ? $inServiceEnd->format('g:i A')
                         : null;
+                    $availability['slot_reason'] = match (true) {
+                        ! $slotCanBeBooked => 'Outside operating hours or service not offered at this time.',
+                        $status === 'booked' => 'Booked at the selected time.',
+                        $status === 'unavailable' => 'Not scheduled for the full service at this time.',
+                        default => 'Free at the selected time.',
+                    };
                 }
 
                 return $availability;
