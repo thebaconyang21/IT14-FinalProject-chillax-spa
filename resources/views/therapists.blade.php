@@ -245,8 +245,8 @@
                             <td class="px-4 py-4">
                                 <div class="flex items-center justify-end gap-2 whitespace-nowrap">
                                     <x-action-button icon="eye" variant="neutral" data-therapist-action="view">View Details</x-action-button>
-                                    <x-action-button icon="edit" variant="gold" data-therapist-action="edit" data-confirm-edit data-record-name="{{ $therapist->therapist_name }}">Edit Therapist</x-action-button>
-                                    <form method="POST" action="{{ route('therapists.toggle', $therapist) }}" @if ($therapist->is_active) data-confirm-delete data-confirm-message="Archive this therapist?" @endif>
+                                    <x-action-button icon="edit" variant="gold" data-therapist-action="edit">Edit Therapist</x-action-button>
+                                    <form method="POST" action="{{ route('therapists.toggle', $therapist) }}" @if ($therapist->is_active) data-therapist-confirm-deactivate data-record-name="{{ $therapist->therapist_name }}" @endif>
                                         @csrf
                                         @method('PATCH')
                                         <x-action-button type="submit" icon="{{ $therapist->is_active ? 'toggle-off' : 'toggle-on' }}" variant="{{ $therapist->is_active ? 'amber' : 'emerald' }}">{{ $therapist->is_active ? 'Deactivate Therapist' : 'Activate Therapist' }}</x-action-button>
@@ -401,6 +401,20 @@
         </section>
     </div>
 
+    <div id="therapist-action-confirm-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-ink/60 p-4" aria-hidden="true">
+        <section class="w-full max-w-md rounded-2xl border border-maroon/10 bg-white p-5 shadow-2xl sm:p-6" role="alertdialog" aria-modal="true" aria-labelledby="therapist-action-confirm-title" aria-describedby="therapist-action-confirm-message">
+            <div class="flex items-start justify-between gap-4">
+                <h2 id="therapist-action-confirm-title" class="text-lg font-semibold text-maroon"></h2>
+                <button id="close-therapist-action-confirm" type="button" class="rounded-full p-2 text-ink/55 transition hover:bg-cream hover:text-maroon focus:outline-none focus:ring-2 focus:ring-gold" aria-label="Close confirmation">✕</button>
+            </div>
+            <p id="therapist-action-confirm-message" class="mt-3 text-sm leading-6 text-ink/70"></p>
+            <div class="mt-6 flex flex-col-reverse justify-end gap-3 sm:flex-row">
+                <button id="cancel-therapist-action-confirm" type="button" class="min-h-11 rounded-lg border border-maroon/15 px-5 py-2.5 text-sm font-medium text-ink transition hover:bg-cream">Cancel</button>
+                <button id="confirm-therapist-action" type="button" class="min-h-11 rounded-lg px-5 py-2.5 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2"></button>
+            </div>
+        </section>
+    </div>
+
     <script>
         const currencyFormatter = new Intl.NumberFormat('en-PH', {
             style: 'currency',
@@ -412,6 +426,7 @@
         const therapistPanel = document.getElementById('therapist-panel');
         const therapistPanelOverlay = document.getElementById('therapist-panel-overlay');
         const therapistModal = document.getElementById('therapist-modal');
+        const therapistActionConfirmModal = document.getElementById('therapist-action-confirm-modal');
         const therapistForm = document.getElementById('therapist-form');
         const scheduleForm = document.getElementById('schedule-form');
         const availabilityStyles = {
@@ -431,6 +446,32 @@
         const csrfToken = @json(csrf_token());
         let modalTrigger = null;
         let activeTherapistId = null;
+        let pendingTherapistAction = null;
+        let authorizedTherapistDeactivateForm = null;
+        let therapistActionReturnFocus = null;
+
+        function closeTherapistActionConfirmation() {
+            therapistActionConfirmModal.classList.add('hidden');
+            therapistActionConfirmModal.classList.remove('flex');
+            therapistActionConfirmModal.setAttribute('aria-hidden', 'true');
+            pendingTherapistAction = null;
+            therapistActionReturnFocus?.focus();
+            therapistActionReturnFocus = null;
+        }
+
+        function openTherapistActionConfirmation({ title, message, confirmLabel, confirmClass, trigger, action }) {
+            document.getElementById('therapist-action-confirm-title').textContent = title;
+            document.getElementById('therapist-action-confirm-message').textContent = message;
+            const confirmButton = document.getElementById('confirm-therapist-action');
+            confirmButton.textContent = confirmLabel;
+            confirmButton.className = `min-h-11 rounded-lg px-5 py-2.5 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2 ${confirmClass}`;
+            pendingTherapistAction = action;
+            therapistActionReturnFocus = trigger;
+            therapistActionConfirmModal.classList.remove('hidden');
+            therapistActionConfirmModal.classList.add('flex');
+            therapistActionConfirmModal.setAttribute('aria-hidden', 'false');
+            confirmButton.focus();
+        }
 
         function formatCurrency(amount) {
             return currencyFormatter.format(Number(amount) || 0);
@@ -701,6 +742,18 @@
         document.getElementById('add-therapist').addEventListener('click', () => openTherapistEditor());
         document.getElementById('close-therapist-modal').addEventListener('click', () => setTherapistModalOpen(false));
         document.getElementById('cancel-therapist').addEventListener('click', () => setTherapistModalOpen(false));
+        document.getElementById('close-therapist-action-confirm').addEventListener('click', closeTherapistActionConfirmation);
+        document.getElementById('cancel-therapist-action-confirm').addEventListener('click', closeTherapistActionConfirmation);
+        document.getElementById('confirm-therapist-action').addEventListener('click', () => {
+            const action = pendingTherapistAction;
+            closeTherapistActionConfirmation();
+            action?.();
+        });
+        therapistActionConfirmModal.addEventListener('click', (event) => {
+            if (event.target === therapistActionConfirmModal) {
+                closeTherapistActionConfirmation();
+            }
+        });
         document.getElementById('close-therapist-panel').addEventListener('click', () => setTherapistPanelOpen(false));
         therapistPanelOverlay.addEventListener('click', () => setTherapistPanelOpen(false));
         document.getElementById('cancel-schedule-edit').addEventListener('click', () => openScheduleEditor());
@@ -727,11 +780,40 @@
                 return;
             }
 
-            openTherapistEditor({
-                id: row.dataset.therapistId,
-                therapist_name: row.dataset.therapistName,
-                contact_number: row.dataset.phone,
-                availability_status: row.dataset.availability,
+            openTherapistActionConfirmation({
+                title: 'Edit therapist?',
+                message: `Open the edit form for “${row.dataset.therapistName}”?`,
+                confirmLabel: 'Continue to edit',
+                confirmClass: 'bg-gold text-maroon hover:bg-gold/90',
+                trigger: actionButton,
+                action: () => openTherapistEditor({
+                    id: row.dataset.therapistId,
+                    therapist_name: row.dataset.therapistName,
+                    contact_number: row.dataset.phone,
+                    availability_status: row.dataset.availability,
+                }),
+            });
+        });
+
+        document.querySelectorAll('[data-therapist-confirm-deactivate]').forEach((deactivateForm) => {
+            deactivateForm.addEventListener('submit', (event) => {
+                if (authorizedTherapistDeactivateForm === deactivateForm) {
+                    authorizedTherapistDeactivateForm = null;
+                    return;
+                }
+
+                event.preventDefault();
+                openTherapistActionConfirmation({
+                    title: 'Deactivate therapist?',
+                    message: `Deactivate “${deactivateForm.dataset.recordName}”? They will no longer be available for new appointments, and their history will be kept.`,
+                    confirmLabel: 'Deactivate therapist',
+                    confirmClass: 'bg-red-700 text-white hover:bg-red-800',
+                    trigger: deactivateForm.querySelector('button[type="submit"]'),
+                    action: () => {
+                        authorizedTherapistDeactivateForm = deactivateForm;
+                        deactivateForm.requestSubmit();
+                    },
+                });
             });
         });
 
@@ -745,7 +827,9 @@
 
         const handleTherapistKeydown = (event) => {
             if (event.key === 'Escape') {
-                if (!therapistModal.classList.contains('hidden')) {
+                if (!therapistActionConfirmModal.classList.contains('hidden')) {
+                    closeTherapistActionConfirmation();
+                } else if (!therapistModal.classList.contains('hidden')) {
                     setTherapistModalOpen(false);
                 } else if (!therapistPanel.classList.contains('hidden')) {
                     setTherapistPanelOpen(false);

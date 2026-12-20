@@ -141,8 +141,8 @@
                                 <td class="px-4 py-4 sm:px-5">
                                     <div class="flex items-center justify-end gap-2 whitespace-nowrap">
                                         <x-action-button icon="eye" variant="neutral" data-customer-action="view">View Details</x-action-button>
-                                        <x-action-button icon="edit" variant="gold" data-customer-action="edit" data-confirm-edit data-record-name="{{ $customer->customer_name }}">Edit Customer</x-action-button>
-                                        <form method="POST" action="{{ route('customers.destroy', $customer) }}" data-confirm-delete data-record-name="{{ $customer->customer_name }}">
+                                        <x-action-button icon="edit" variant="gold" data-customer-action="edit">Edit Customer</x-action-button>
+                                        <form method="POST" action="{{ route('customers.destroy', $customer) }}" data-customer-confirm-delete data-record-name="{{ $customer->customer_name }}">
                                             @csrf
                                             @method('DELETE')
                                             <x-action-button type="submit" icon="archive" variant="danger">Archive Customer</x-action-button>
@@ -300,12 +300,53 @@
         </div>
     @endif
 
+    <div id="customer-action-confirm-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-ink/60 p-4" aria-hidden="true">
+        <section class="w-full max-w-md rounded-2xl border border-maroon/10 bg-white p-5 shadow-2xl sm:p-6" role="alertdialog" aria-modal="true" aria-labelledby="customer-action-confirm-title" aria-describedby="customer-action-confirm-message">
+            <div class="flex items-start justify-between gap-4">
+                <h2 id="customer-action-confirm-title" class="text-lg font-semibold text-maroon"></h2>
+                <button id="close-customer-action-confirm" type="button" class="rounded-full p-2 text-ink/55 transition hover:bg-cream hover:text-maroon focus:outline-none focus:ring-2 focus:ring-gold" aria-label="Close confirmation">✕</button>
+            </div>
+            <p id="customer-action-confirm-message" class="mt-3 text-sm leading-6 text-ink/70"></p>
+            <div class="mt-6 flex flex-col-reverse justify-end gap-3 sm:flex-row">
+                <button id="cancel-customer-action-confirm" type="button" class="min-h-11 rounded-lg border border-maroon/15 px-5 py-2.5 text-sm font-medium text-ink transition hover:bg-cream">Cancel</button>
+                <button id="confirm-customer-action" type="button" class="min-h-11 rounded-lg px-5 py-2.5 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2"></button>
+            </div>
+        </section>
+    </div>
+
     <script>
         const customerModal = document.getElementById('customer-modal');
         const customerForm = document.getElementById('customer-form');
         const customerTableBody = document.getElementById('customer-table-body');
         const updateUrlTemplate = @js(route('customers.update', ['customer' => '__CUSTOMER__']));
         const importModal = document.getElementById('customer-import-modal');
+        const customerActionConfirmModal = document.getElementById('customer-action-confirm-modal');
+        let pendingCustomerAction = null;
+        let authorizedCustomerDeleteForm = null;
+        let customerActionReturnFocus = null;
+
+        function closeCustomerActionConfirmation() {
+            customerActionConfirmModal.classList.add('hidden');
+            customerActionConfirmModal.classList.remove('flex');
+            customerActionConfirmModal.setAttribute('aria-hidden', 'true');
+            pendingCustomerAction = null;
+            customerActionReturnFocus?.focus();
+            customerActionReturnFocus = null;
+        }
+
+        function openCustomerActionConfirmation({ title, message, confirmLabel, confirmClass, trigger, action }) {
+            document.getElementById('customer-action-confirm-title').textContent = title;
+            document.getElementById('customer-action-confirm-message').textContent = message;
+            const confirmButton = document.getElementById('confirm-customer-action');
+            confirmButton.textContent = confirmLabel;
+            confirmButton.className = `min-h-11 rounded-lg px-5 py-2.5 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2 ${confirmClass}`;
+            pendingCustomerAction = action;
+            customerActionReturnFocus = trigger;
+            customerActionConfirmModal.classList.remove('hidden');
+            customerActionConfirmModal.classList.add('flex');
+            customerActionConfirmModal.setAttribute('aria-hidden', 'false');
+            confirmButton.focus();
+        }
 
         function setCustomerModalOpen(isOpen) {
             customerModal.classList.toggle('hidden', !isOpen);
@@ -505,6 +546,18 @@
         document.getElementById('add-customer').addEventListener('click', () => openCustomerEditor());
         document.getElementById('close-customer-modal').addEventListener('click', () => setCustomerModalOpen(false));
         document.getElementById('cancel-customer').addEventListener('click', () => setCustomerModalOpen(false));
+        document.getElementById('close-customer-action-confirm').addEventListener('click', closeCustomerActionConfirmation);
+        document.getElementById('cancel-customer-action-confirm').addEventListener('click', closeCustomerActionConfirmation);
+        document.getElementById('confirm-customer-action').addEventListener('click', () => {
+            const action = pendingCustomerAction;
+            closeCustomerActionConfirmation();
+            action?.();
+        });
+        customerActionConfirmModal.addEventListener('click', (event) => {
+            if (event.target === customerActionConfirmModal) {
+                closeCustomerActionConfirmation();
+            }
+        });
         customerModal.addEventListener('click', (event) => {
             if (event.target === customerModal) {
                 setCustomerModalOpen(false);
@@ -533,6 +586,10 @@
 
             if (event.key === 'Escape' && importModal && !importModal.classList.contains('hidden')) {
                 setImportModalOpen(false);
+            }
+
+            if (event.key === 'Escape' && !customerActionConfirmModal.classList.contains('hidden')) {
+                closeCustomerActionConfirmation();
             }
         };
         document.addEventListener('keydown', handleCustomerKeydown);
@@ -582,10 +639,39 @@
                 return;
             }
 
-            openCustomerEditor({
-                id: row.dataset.customerId,
-                name: row.dataset.customerName,
-                phone: row.dataset.contactNumber,
+            openCustomerActionConfirmation({
+                title: 'Edit customer?',
+                message: `Open the edit form for “${row.dataset.customerName}”?`,
+                confirmLabel: 'Continue to edit',
+                confirmClass: 'bg-gold text-maroon hover:bg-gold/90',
+                trigger: actionButton,
+                action: () => openCustomerEditor({
+                    id: row.dataset.customerId,
+                    name: row.dataset.customerName,
+                    phone: row.dataset.contactNumber,
+                }),
+            });
+        });
+
+        document.querySelectorAll('[data-customer-confirm-delete]').forEach((deleteForm) => {
+            deleteForm.addEventListener('submit', (event) => {
+                if (authorizedCustomerDeleteForm === deleteForm) {
+                    authorizedCustomerDeleteForm = null;
+                    return;
+                }
+
+                event.preventDefault();
+                openCustomerActionConfirmation({
+                    title: 'Archive customer?',
+                    message: `Archive “${deleteForm.dataset.recordName}”? Their profile will be removed from the active customer list.`,
+                    confirmLabel: 'Archive customer',
+                    confirmClass: 'bg-red-700 text-white hover:bg-red-800',
+                    trigger: deleteForm.querySelector('button[type="submit"]'),
+                    action: () => {
+                        authorizedCustomerDeleteForm = deleteForm;
+                        deleteForm.requestSubmit();
+                    },
+                });
             });
         });
 

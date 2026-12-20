@@ -94,7 +94,7 @@
                             </td>
                             <td class="px-5 py-4">
                                 <div class="flex items-center justify-end gap-2 whitespace-nowrap">
-                                    <x-action-button icon="edit" variant="gold" data-user-action="edit" data-confirm-edit data-record-name="{{ $user->name }}">Edit User</x-action-button>
+                                    <x-action-button icon="edit" variant="gold" data-user-action="edit">Edit User</x-action-button>
                                     @if (! $isCurrentUser)
                                         <form method="POST" action="{{ route('users.toggle', $user) }}">
                                             @csrf
@@ -234,9 +234,24 @@
         </section>
     </div>
 
+    <div id="edit-confirm-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-ink/60 p-4" aria-hidden="true">
+        <section class="w-full max-w-md rounded-2xl border border-maroon/10 bg-white p-5 shadow-2xl sm:p-6" role="alertdialog" aria-modal="true" aria-labelledby="edit-confirm-title" aria-describedby="edit-confirm-message">
+            <div class="flex items-start justify-between gap-4">
+                <h2 id="edit-confirm-title" class="text-lg font-semibold text-maroon">Edit user?</h2>
+                <button id="close-edit-confirm" type="button" class="rounded-full p-2 text-ink/55 transition hover:bg-cream hover:text-maroon focus:outline-none focus:ring-2 focus:ring-gold" aria-label="Close confirmation">✕</button>
+            </div>
+            <p id="edit-confirm-message" class="mt-3 text-sm leading-6 text-ink/70"></p>
+            <div class="mt-6 flex flex-col-reverse justify-end gap-3 sm:flex-row">
+                <button id="cancel-edit-confirm" type="button" class="min-h-11 rounded-lg border border-maroon/15 px-5 py-2.5 text-sm font-medium text-ink transition hover:bg-cream">Cancel</button>
+                <button id="continue-edit-user" type="button" class="min-h-11 rounded-lg bg-gold px-5 py-2.5 text-sm font-semibold text-maroon transition hover:bg-gold/90 focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2">Continue to edit</button>
+            </div>
+        </section>
+    </div>
+
     <script>
         const userModal = document.getElementById('user-modal');
         const deleteModal = document.getElementById('delete-modal');
+        const editConfirmModal = document.getElementById('edit-confirm-modal');
         const userForm = document.getElementById('user-form');
         const roleSelect = document.getElementById('user-role');
         const therapistProfileField = document.getElementById('therapist-profile-field');
@@ -244,11 +259,20 @@
         const updateUrlTemplate = @js(route('users.update', ['user' => '__USER__']));
         const deleteForm = document.getElementById('delete-form');
         const currentUserId = @js(auth()->id());
+        let pendingUserEdit = null;
+        let editConfirmTrigger = null;
 
         function setModal(modal, isOpen) {
             modal.classList.toggle('hidden', !isOpen);
             modal.classList.toggle('flex', isOpen);
             modal.setAttribute('aria-hidden', String(!isOpen));
+        }
+
+        function closeEditConfirmation() {
+            setModal(editConfirmModal, false);
+            pendingUserEdit = null;
+            editConfirmTrigger?.focus();
+            editConfirmTrigger = null;
         }
 
         function setPasswordsVisible(isVisible) {
@@ -370,14 +394,33 @@
         document.querySelectorAll('[data-user-action="edit"]').forEach((button) => {
             button.addEventListener('click', () => {
                 const row = button.closest('[data-user-row]');
-                openUserModal({
+                pendingUserEdit = {
                     id: row.dataset.userId,
                     name: row.dataset.name,
                     username: row.dataset.username,
                     role: row.dataset.role,
                     therapistId: row.dataset.therapistId,
-                });
+                };
+                editConfirmTrigger = button;
+                document.getElementById('edit-confirm-message').textContent = `Open the edit form for “${row.dataset.name}”?`;
+                setModal(editConfirmModal, true);
+                document.getElementById('continue-edit-user').focus();
             });
+        });
+
+        document.getElementById('close-edit-confirm').addEventListener('click', closeEditConfirmation);
+        document.getElementById('cancel-edit-confirm').addEventListener('click', closeEditConfirmation);
+        document.getElementById('continue-edit-user').addEventListener('click', () => {
+            const user = pendingUserEdit;
+            closeEditConfirmation();
+            if (user) {
+                openUserModal(user);
+            }
+        });
+        editConfirmModal.addEventListener('click', (event) => {
+            if (event.target === editConfirmModal) {
+                closeEditConfirmation();
+            }
         });
 
         document.querySelectorAll('[data-user-action="delete"]').forEach((button) => {
@@ -397,8 +440,13 @@
 
         const handleUserKeydown = (event) => {
             if (event.key === 'Escape') {
-                setModal(userModal, false);
-                setModal(deleteModal, false);
+                if (!editConfirmModal.classList.contains('hidden')) {
+                    closeEditConfirmation();
+                } else if (!deleteModal.classList.contains('hidden')) {
+                    setModal(deleteModal, false);
+                } else if (!userModal.classList.contains('hidden')) {
+                    setModal(userModal, false);
+                }
             }
         };
         document.addEventListener('keydown', handleUserKeydown);
