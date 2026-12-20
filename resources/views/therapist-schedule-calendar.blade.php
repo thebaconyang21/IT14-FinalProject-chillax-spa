@@ -72,7 +72,9 @@
                 <div class="schedule-week-grid" style="grid-template-rows: auto repeat({{ count($calendarHours) }}, minmax(5rem, auto));">
                     <div class="schedule-week-heading schedule-week-time-heading">Time</div>
                     @foreach ($calendarDays as $day)
-                        @php($dateKey = $day->toDateString())
+                        @php
+                            $dateKey = $day->toDateString();
+                        @endphp
                         <div class="schedule-week-heading {{ $dateKey === $today ? 'schedule-week-today' : '' }}">
                             <a href="{{ route('therapist-schedule-calendar', ['view' => 'day', 'date' => $dateKey]) }}" class="text-sm font-semibold text-ink hover:text-maroon">{{ $day->format('D j') }}</a>
                         </div>
