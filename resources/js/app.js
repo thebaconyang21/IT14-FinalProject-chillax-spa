@@ -589,6 +589,19 @@ document.addEventListener('click', (event) => {
 }, true);
 
 document.addEventListener('submit', (event) => {
+    const editForm = event.target.closest('form[data-confirm-edit-save]');
+
+    if (editForm?.dataset.recordName) {
+        const message = `Are you sure you want to edit "${editForm.dataset.recordName}"?`;
+
+        if (!window.confirm(message)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+
+            return;
+        }
+    }
+
     const form = event.target.closest('form[data-confirm-delete]');
 
     if (!form) {
