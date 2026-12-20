@@ -5,9 +5,24 @@
     $wrapperClass = $isAppointment
         ? 'border-blue-200 bg-blue-50 text-blue-900'
         : ($event['published'] ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900');
+    $eventDetails = [
+        $event['therapist'],
+        $event['start']->format('l, F j, Y'),
+        $event['start']->format('g:i A').'–'.$event['end']->format('g:i A'),
+        $event['label'],
+        $isAppointment
+            ? str($event['status'])->replace('_', ' ')->title()
+            : ($event['published'] ? 'Published shift' : 'Draft shift'),
+    ];
+
+    if ($isAppointment) {
+        $eventDetails[] = 'Customer: '.$event['customer'];
+    }
+
+    $eventDetails = implode(' · ', $eventDetails);
 @endphp
 
-<article {{ $attributes->merge(['class' => 'rounded-lg border px-2.5 py-2 '.$wrapperClass]) }}>
+<article {{ $attributes->merge(['class' => 'cursor-help rounded-lg border px-2.5 py-2 '.$wrapperClass, 'title' => $eventDetails, 'aria-label' => $eventDetails]) }}>
     @if ($compact)
         <p class="truncate text-xs font-semibold">
             {{ $event['start']->format('g:i A') }}–{{ $event['end']->format('g:i A') }}
