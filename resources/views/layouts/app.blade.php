@@ -156,6 +156,24 @@
         </main>
     </div>
 
+    <div id="edit-confirmation-modal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-ink/55 p-4 backdrop-blur-sm" aria-hidden="true">
+        <section role="dialog" aria-modal="true" aria-labelledby="edit-confirmation-title" aria-describedby="edit-confirmation-message" class="w-full max-w-md overflow-hidden rounded-2xl border border-gold/25 bg-[#fbf7ef] shadow-2xl">
+            <div class="flex items-start gap-4 border-b border-maroon/10 px-6 py-5">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gold/20 text-maroon" aria-hidden="true">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4m0 4h.01M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3l-7.5-13.1a2 2 0 0 0-3.4 0Z"/></svg>
+                </span>
+                <div class="min-w-0 flex-1">
+                    <h2 id="edit-confirmation-title" class="text-lg font-semibold text-maroon">Confirm changes</h2>
+                    <p id="edit-confirmation-message" class="mt-1 text-sm leading-6 text-ink/70"></p>
+                </div>
+            </div>
+            <div class="flex flex-col-reverse justify-end gap-3 px-6 py-4 sm:flex-row">
+                <button id="edit-confirmation-cancel" type="button" class="min-h-11 rounded-lg border border-maroon/15 bg-white px-5 text-sm font-medium text-ink transition hover:bg-maroon/5 focus:outline-none focus:ring-2 focus:ring-gold">Keep Editing</button>
+                <button id="edit-confirmation-confirm" type="button" class="min-h-11 rounded-lg bg-gold px-5 text-sm font-semibold text-maroon shadow-sm transition hover:bg-gold/90 focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2">Confirm Edit</button>
+            </div>
+        </section>
+    </div>
+
     <div id="sidebar-skeleton-templates" hidden aria-hidden="true">
         @foreach (['dashboard', 'appointments', 'customers', 'services', 'therapists', 'therapist-calendar', 'pos', 'transactions', 'reports', 'users', 'therapist-portal', 'therapist-commissions'] as $skeleton)
             <template id="sidebar-skeleton-{{ $skeleton }}">@include('components.skeletons.'.$skeleton)</template>

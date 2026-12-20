@@ -570,36 +570,67 @@ function initializeDashboard() {
 initializeDashboard();
 document.addEventListener('app:page-loaded', initializeDashboard);
 
-document.addEventListener('click', (event) => {
-    const editButton = event.target.closest('[data-confirm-edit]');
+const editConfirmationModal = document.getElementById('edit-confirmation-modal');
+const editConfirmationMessage = document.getElementById('edit-confirmation-message');
+const editConfirmationCancel = document.getElementById('edit-confirmation-cancel');
+const editConfirmationConfirm = document.getElementById('edit-confirmation-confirm');
+const confirmedEditForms = new WeakSet();
+let pendingEditForm = null;
+let editConfirmationTrigger = null;
 
-    if (!editButton) {
+function closeEditConfirmation() {
+    editConfirmationModal.classList.add('hidden');
+    editConfirmationModal.classList.remove('flex');
+    editConfirmationModal.setAttribute('aria-hidden', 'true');
+    pendingEditForm = null;
+    editConfirmationTrigger?.focus();
+}
+
+function openEditConfirmation(form, trigger) {
+    pendingEditForm = form;
+    editConfirmationTrigger = trigger;
+    editConfirmationMessage.textContent = `Are you sure you want to edit "${form.dataset.recordName}"?`;
+    editConfirmationModal.classList.remove('hidden');
+    editConfirmationModal.classList.add('flex');
+    editConfirmationModal.setAttribute('aria-hidden', 'false');
+    editConfirmationCancel.focus();
+}
+
+editConfirmationCancel.addEventListener('click', closeEditConfirmation);
+editConfirmationModal.addEventListener('click', (event) => {
+    if (event.target === editConfirmationModal) {
+        closeEditConfirmation();
+    }
+});
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !editConfirmationModal.classList.contains('hidden')) {
+        closeEditConfirmation();
+    }
+});
+editConfirmationConfirm.addEventListener('click', () => {
+    if (!pendingEditForm) {
         return;
     }
 
-    const message = editButton.dataset.confirmMessage
-        || (editButton.dataset.recordName
-            ? `Are you sure you want to edit "${editButton.dataset.recordName}"?`
-            : 'Are you sure you want to edit this record?');
-
-    if (!window.confirm(message)) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-    }
-}, true);
+    const form = pendingEditForm;
+    confirmedEditForms.add(form);
+    closeEditConfirmation();
+    form.requestSubmit();
+});
 
 document.addEventListener('submit', (event) => {
     const editForm = event.target.closest('form[data-confirm-edit-save]');
 
+    if (editForm && confirmedEditForms.has(editForm)) {
+        confirmedEditForms.delete(editForm);
+        return;
+    }
+
     if (editForm?.dataset.recordName) {
-        const message = `Are you sure you want to edit "${editForm.dataset.recordName}"?`;
-
-        if (!window.confirm(message)) {
-            event.preventDefault();
-            event.stopImmediatePropagation();
-
-            return;
-        }
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        openEditConfirmation(editForm, event.submitter);
+        return;
     }
 
     const form = event.target.closest('form[data-confirm-delete]');

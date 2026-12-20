@@ -108,7 +108,7 @@
                             </td>
                             <td class="px-5 py-4">
                                 <div class="flex items-center justify-end gap-2 whitespace-nowrap">
-                                    <x-action-button icon="edit" variant="gold" data-service-action="edit" data-confirm-edit data-record-name="{{ $service->service_name }}">Edit Service</x-action-button>
+                                    <x-action-button icon="edit" variant="gold" data-service-action="edit">Edit Service</x-action-button>
                                     <form method="POST" action="{{ route('services.toggle', $service) }}" @if ($service->is_active) data-confirm-delete data-confirm-message="Archive this service?" @endif>
                                         @csrf
                                         @method('PATCH')
@@ -157,7 +157,7 @@
                             <td class="whitespace-nowrap px-5 py-4 text-right font-medium text-maroon">₱{{ number_format((float) $addon->price, 2) }}</td>
                             <td class="px-5 py-4">
                                 <div class="flex items-center justify-end gap-2 whitespace-nowrap">
-                                    <x-action-button icon="edit" variant="gold" data-addon-action="edit" data-confirm-edit data-record-name="{{ $addon->addon_name }}">Edit Add-on</x-action-button>
+                                    <x-action-button icon="edit" variant="gold" data-addon-action="edit">Edit Add-on</x-action-button>
                                     <form method="POST" action="{{ route('addons.toggle', $addon) }}" @if ($addon->is_active) data-confirm-delete data-confirm-message="Archive this add-on?" @endif>
                                         @csrf
                                         @method('PATCH')
