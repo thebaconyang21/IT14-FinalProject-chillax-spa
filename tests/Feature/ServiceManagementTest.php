@@ -57,6 +57,23 @@ class ServiceManagementTest extends TestCase
             ->assertSee('Add Service');
     }
 
+    public function test_existing_service_and_addon_edit_forms_require_save_confirmation(): void
+    {
+        Service::create([
+            'service_name' => 'Combo (Swedish Massage + 1 Add-on)',
+            'is_combo' => true,
+            'duration' => 60,
+            'happy_hour_price' => 400,
+        ]);
+        Addon::create(['addon_name' => 'Ventosa', 'price' => 150]);
+
+        $this->actingAs($this->admin())->get(route('services'))
+            ->assertOk()
+            ->assertSee('id="service-form"', false)
+            ->assertSee('id="service-form" method="POST" action="'.route('services.store').'" data-confirm-edit-save', false)
+            ->assertSee('id="addon-form" method="POST" action="'.route('addons.store').'" data-confirm-edit-save', false);
+    }
+
     public function test_seeded_services_show_availability_and_price_now_at_manila_times(): void
     {
         $this->seed(SpaMenuSeeder::class);

@@ -188,7 +188,7 @@
                 </button>
             </div>
 
-            <form id="service-form" method="POST" action="{{ route('services.store') }}" class="space-y-4 p-5 sm:p-6">
+            <form id="service-form" method="POST" action="{{ route('services.store') }}" data-confirm-edit-save class="space-y-4 p-5 sm:p-6">
                 @csrf
                 <input id="service-id" name="service_id" type="hidden" value="{{ old('service_id') }}">
                 <label class="flex items-start gap-3 rounded-lg bg-cream/60 p-3 text-sm text-ink">
@@ -239,7 +239,7 @@
                 </button>
             </div>
 
-            <form id="addon-form" method="POST" action="{{ route('addons.store') }}" class="space-y-4 p-5 sm:p-6">
+            <form id="addon-form" method="POST" action="{{ route('addons.store') }}" data-confirm-edit-save class="space-y-4 p-5 sm:p-6">
                 @csrf
                 <input id="addon-id" name="addon_id" type="hidden" value="{{ old('addon_id') }}">
                 <div>
@@ -303,6 +303,7 @@
 
         function openServiceEditor(service = null) {
             serviceForm.reset();
+            serviceForm.dataset.recordName = service?.name ?? '';
             document.getElementById('service-id').value = service?.id ?? '';
             document.getElementById('service-modal-title').textContent = service ? 'Edit Service' : 'Add Service';
             document.getElementById('service-name').value = service?.name ?? '';
@@ -319,6 +320,7 @@
 
         function openAddonEditor(addon = null) {
             addonForm.reset();
+            addonForm.dataset.recordName = addon?.name ?? '';
             document.getElementById('addon-id').value = addon?.id ?? '';
             document.getElementById('addon-modal-title').textContent = addon ? 'Edit Add-on' : 'Add Add-on';
             document.getElementById('addon-name').value = addon?.name ?? '';
