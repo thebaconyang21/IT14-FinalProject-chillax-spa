@@ -1,4 +1,4 @@
-@props(['event', 'compact' => false])
+@props(['event', 'compact' => false, 'showTime' => true])
 
 @php
     $isAppointment = $event['type'] === 'appointment';
@@ -31,9 +31,11 @@
     @else
         <div class="flex min-w-0 items-center justify-between gap-2 text-xs font-semibold">
             <p class="truncate">{{ $event['therapist'] }}</p>
-            <p class="shrink-0 whitespace-nowrap text-right">
-                {{ $event['start']->format('g:i A') }}–{{ $event['end']->format('g:i A') }}
-            </p>
+            @if ($showTime)
+                <p class="shrink-0 whitespace-nowrap text-right">
+                    {{ $event['start']->format('g:i A') }}–{{ $event['end']->format('g:i A') }}
+                </p>
+            @endif
         </div>
     @endif
     <p class="truncate text-xs {{ $compact ? 'mt-0.5' : 'mt-1' }}">
