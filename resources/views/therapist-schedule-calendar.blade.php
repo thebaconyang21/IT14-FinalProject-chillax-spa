@@ -90,7 +90,7 @@
                             @endphp
                             <div class="schedule-week-cell {{ $dateKey === $today ? 'schedule-week-today' : '' }}" aria-label="{{ $day->format('l, F j') }} at {{ \Illuminate\Support\Carbon::createFromTime($hour)->format('g A') }}">
                                 @foreach ($hourEvents as $event)
-                                    <x-schedule-calendar-event :event="$event" class="mb-2 last:mb-0" />
+                                    <x-schedule-calendar-event :event="$event" :show-time="$event['type'] === 'appointment'" class="mb-2 last:mb-0" />
                                 @endforeach
                             </div>
                         @endforeach
